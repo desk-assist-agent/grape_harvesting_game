@@ -1,0 +1,2604 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>포도밭의 하루</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Jua', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hud-pill {
+            background: rgba(255, 252, 245, 0.9);
+            border: 2px solid rgba(112, 84, 62, 0.25);
+            box-shadow: 0 3px 0 rgba(90, 68, 48, 0.18);
+            backdrop-filter: blur(4px);
+        }
+        .game-btn {
+            box-shadow: 0 4px 0 rgba(72, 56, 42, 0.28);
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .game-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(72, 56, 42, 0.28);
+        }
+        @keyframes signWave {
+            0%, 100% { transform: rotate(-1.5deg) translateY(0px); }
+            50% { transform: rotate(1.5deg) translateY(-6px); }
+        }
+        @keyframes handWave {
+            0%, 100% { transform: rotate(-18deg); }
+            50% { transform: rotate(28deg); }
+        }
+        @keyframes bodySway {
+            0%, 100% { transform: rotate(-2.5deg) translateY(0px); }
+            50% { transform: rotate(2.5deg) translateY(-2.5px); }
+        }
+        @keyframes grapePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.16); }
+        }
+        .sign-wave {
+            transform-origin: center bottom;
+            animation: signWave 3.2s ease-in-out infinite;
+        }
+        .hand-wave {
+            transform-origin: 76px 56px;
+            animation: handWave 0.75s ease-in-out infinite;
+        }
+        .body-sway {
+            transform-box: fill-box;
+            transform-origin: center bottom;
+            animation: bodySway 1.5s ease-in-out infinite;
+        }
+        .grape-pulse {
+            transform-origin: center;
+            animation: grapePulse 1.4s ease-in-out infinite;
+        }
+        .start-bubble {
+            background: radial-gradient(circle at 32% 24%, #fffdf5 0%, #fce8b2 48%, #e4b56a 100%);
+            border: 3px solid #7c4f28;
+            box-shadow:
+                0 6px 0 #5e3819,
+                0 10px 18px rgba(45, 25, 10, 0.35),
+                inset 0 3px 6px rgba(255, 255, 255, 0.85),
+                inset 0 -4px 8px rgba(138, 86, 36, 0.32);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        #introStartBtn:hover .start-bubble {
+            transform: translateY(-2px);
+            box-shadow:
+                0 8px 0 #5e3819,
+                0 13px 22px rgba(45, 25, 10, 0.38),
+                inset 0 3px 7px rgba(255, 255, 255, 0.92),
+                inset 0 -4px 8px rgba(138, 86, 36, 0.32);
+        }
+        #introStartBtn:active .start-bubble {
+            transform: translateY(4px);
+            box-shadow:
+                0 2px 0 #5e3819,
+                0 4px 10px rgba(45, 25, 10, 0.3),
+                inset 0 2px 4px rgba(255, 255, 255, 0.65),
+                inset 0 -2px 6px rgba(138, 86, 36, 0.35);
+        }
+    </style>
+</head>
+<body class="relative w-full h-full">
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 오프닝 타이틀 화면 -->
+    <div id="introOverlay" class="fixed inset-0 z-50 flex items-start justify-center pt-10 sm:pt-14 p-4 backdrop-blur-md bg-black/20 transition-opacity duration-700">
+        <div class="relative flex items-center justify-center w-full max-w-xl sign-wave mt-2 sm:mt-4">
+            <!-- 비대칭 입체 통나무 간판 -->
+            <div class="relative w-[86%] max-w-[460px]">
+                <svg viewBox="0 0 420 72" class="w-full h-auto -mb-7 relative z-20 pointer-events-none drop-shadow-md">
+                    <path d="M22,52 Q75,28 135,44 T255,40 T365,48 L396,56" fill="none" stroke="#3f6e27" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M40,46 Q60,64 78,56" fill="none" stroke="#3f6e27" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M288,42 Q308,62 328,54" fill="none" stroke="#3f6e27" stroke-width="3" stroke-linecap="round"/>
+                    <g transform="translate(52, 40) rotate(-22)">
+                        <ellipse cx="0" cy="0" rx="14" ry="8" fill="#5ea83b" stroke="#366620" stroke-width="1.5"/>
+                        <path d="M-11,0 L11,0 M-4,0 L-1,-4.5 M-4,0 L-1,4.5 M3,0 L6,-4 M3,0 L6,4" fill="none" stroke="#366620" stroke-width="1" stroke-linecap="round" opacity="0.75"/>
+                    </g>
+                    <g transform="translate(92, 34) rotate(15)">
+                        <ellipse cx="0" cy="0" rx="13" ry="7.5" fill="#73bd4f" stroke="#366620" stroke-width="1.5"/>
+                        <path d="M-10,0 L10,0 M-4,0 L-1,-4 M-4,0 L-1,4 M3,0 L6,-3.5 M3,0 L6,3.5" fill="none" stroke="#366620" stroke-width="1" stroke-linecap="round" opacity="0.75"/>
+                    </g>
+                    <g transform="translate(145, 42) rotate(-10)">
+                        <ellipse cx="0" cy="0" rx="14" ry="8" fill="#58a336" stroke="#366620" stroke-width="1.5"/>
+                        <path d="M-11,0 L11,0 M-4,0 L-1,-4.5 M-4,0 L-1,4.5 M3,0 L6,-4 M3,0 L6,4" fill="none" stroke="#366620" stroke-width="1" stroke-linecap="round" opacity="0.75"/>
+                    </g>
+                    <g transform="translate(268, 38) rotate(18)">
+                        <ellipse cx="0" cy="0" rx="14" ry="8" fill="#5ea83b" stroke="#366620" stroke-width="1.5"/>
+                        <path d="M-11,0 L11,0 M-4,0 L-1,-4.5 M-4,0 L-1,4.5 M3,0 L6,-4 M3,0 L6,4" fill="none" stroke="#366620" stroke-width="1" stroke-linecap="round" opacity="0.75"/>
+                    </g>
+                    <g transform="translate(322, 40) rotate(-16)">
+                        <ellipse cx="0" cy="0" rx="15" ry="8" fill="#73bd4f" stroke="#366620" stroke-width="1.5"/>
+                        <path d="M-12,0 L12,0 M-5,0 L-1.5,-4.5 M-5,0 L-1.5,4.5 M3,0 L6.5,-4 M3,0 L6.5,4" fill="none" stroke="#366620" stroke-width="1" stroke-linecap="round" opacity="0.75"/>
+                    </g>
+                    <g transform="translate(368, 46) rotate(24)">
+                        <ellipse cx="0" cy="0" rx="13" ry="7.5" fill="#58a336" stroke="#366620" stroke-width="1.5"/>
+                        <path d="M-10,0 L10,0 M-4,0 L-1,-4 M-4,0 L-1,4 M3,0 L6,-3.5 M3,0 L6,3.5" fill="none" stroke="#366620" stroke-width="1" stroke-linecap="round" opacity="0.75"/>
+                    </g>
+                    <g transform="translate(64, 48)">
+                        <circle cx="-6" cy="0" r="6" fill="#9be84d" stroke="#3f7a1c" stroke-width="1.3"/>
+                        <circle cx="6" cy="0" r="6" fill="#9be84d" stroke="#3f7a1c" stroke-width="1.3"/>
+                        <circle cx="0" cy="7" r="6.2" fill="#9be84d" stroke="#3f7a1c" stroke-width="1.3"/>
+                        <circle cx="-8" cy="-2" r="2" fill="#b9eb75"/>
+                        <circle cx="4" cy="-2" r="2" fill="#b9eb75"/>
+                    </g>
+                    <g transform="translate(132, 50)">
+                        <circle cx="-6" cy="0" r="6" fill="#f08080" stroke="#a84444" stroke-width="1.3"/>
+                        <circle cx="6" cy="0" r="6" fill="#f08080" stroke="#a84444" stroke-width="1.3"/>
+                        <circle cx="0" cy="7" r="6.2" fill="#f08080" stroke="#a84444" stroke-width="1.3"/>
+                        <circle cx="-8" cy="-2" r="2" fill="#ffd6d6"/>
+                        <circle cx="4" cy="-2" r="2" fill="#ffd6d6"/>
+                    </g>
+                    <g transform="translate(284, 48)">
+                        <circle cx="-6" cy="0" r="6" fill="#c43753" stroke="#6e1628" stroke-width="1.3"/>
+                        <circle cx="6" cy="0" r="6" fill="#c43753" stroke="#6e1628" stroke-width="1.3"/>
+                        <circle cx="0" cy="7" r="6.2" fill="#c43753" stroke="#6e1628" stroke-width="1.3"/>
+                        <circle cx="-8" cy="-2" r="2" fill="#ff8da1"/>
+                        <circle cx="4" cy="-2" r="2" fill="#ff8da1"/>
+                    </g>
+                    <g transform="translate(352, 50)">
+                        <circle cx="-6" cy="0" r="6" fill="#d4a017" stroke="#8a6008" stroke-width="1.3"/>
+                        <circle cx="6" cy="0" r="6" fill="#d4a017" stroke="#8a6008" stroke-width="1.3"/>
+                        <circle cx="0" cy="7" r="6.2" fill="#d4a017" stroke="#8a6008" stroke-width="1.3"/>
+                        <circle cx="-8" cy="-2" r="2" fill="#f7de7e"/>
+                        <circle cx="4" cy="-2" r="2" fill="#f7de7e"/>
+                    </g>
+                </svg>
+
+                <svg viewBox="0 0 420 150" class="w-full h-auto drop-shadow-2xl relative z-10">
+                    <defs>
+                        <linearGradient id="logH" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#9e6b3f"/>
+                            <stop offset="45%" stop-color="#7c4f28"/>
+                            <stop offset="100%" stop-color="#4e2e14"/>
+                        </linearGradient>
+                        <linearGradient id="logV" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#a37044"/>
+                            <stop offset="50%" stop-color="#7c4f28"/>
+                            <stop offset="100%" stop-color="#4e2e14"/>
+                        </linearGradient>
+                        <linearGradient id="plank" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#e3c090"/>
+                            <stop offset="50%" stop-color="#cfa46d"/>
+                            <stop offset="100%" stop-color="#b3844d"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M22,22 Q125,14 215,24 T398,18 Q406,75 394,126 Q295,134 205,124 T24,130 Q14,76 22,22 Z" fill="url(#plank)" stroke="#694221" stroke-width="3"/>
+                    <path d="M36,48 Q160,40 380,46 M32,80 Q210,88 386,78 M38,108 Q180,102 374,110" fill="none" stroke="#a67641" stroke-width="1.4" opacity="0.55"/>
+                    <path d="M50,36 Q95,30 140,38 M260,34 Q315,28 360,36 M48,96 Q110,92 155,98 M270,96 Q320,102 368,94" fill="none" stroke="#8f6132" stroke-width="1.1" opacity="0.45"/>
+                    <g transform="translate(76, 56)" opacity="0.6">
+                        <ellipse cx="0" cy="0" rx="8" ry="4" fill="#8f6132" transform="rotate(-8)"/>
+                        <ellipse cx="0" cy="0" rx="4.5" ry="2.2" fill="#633c1b" transform="rotate(-8)"/>
+                    </g>
+                    <g transform="translate(342, 92)" opacity="0.58">
+                        <ellipse cx="0" cy="0" rx="7" ry="3.6" fill="#8f6132" transform="rotate(10)"/>
+                        <ellipse cx="0" cy="0" rx="3.8" ry="1.9" fill="#633c1b" transform="rotate(10)"/>
+                    </g>
+                    <g transform="translate(118, 108)" opacity="0.52">
+                        <ellipse cx="0" cy="0" rx="6.5" ry="3.2" fill="#8f6132" transform="rotate(-14)"/>
+                        <ellipse cx="0" cy="0" rx="3.2" ry="1.6" fill="#5e3717" transform="rotate(-14)"/>
+                    </g>
+                    <g transform="translate(168, 36)" opacity="0.5">
+                        <ellipse cx="0" cy="0" rx="5.5" ry="2.8" fill="#8f6132" transform="rotate(7)"/>
+                        <ellipse cx="0" cy="0" rx="2.6" ry="1.3" fill="#5e3717" transform="rotate(7)"/>
+                    </g>
+                    <g transform="translate(292, 42)" opacity="0.48">
+                        <ellipse cx="0" cy="0" rx="6" ry="3" fill="#8f6132" transform="rotate(-6)"/>
+                        <ellipse cx="0" cy="0" rx="2.8" ry="1.4" fill="#5e3717" transform="rotate(-6)"/>
+                    </g>
+                    <g transform="translate(236, 114)" opacity="0.54">
+                        <ellipse cx="0" cy="0" rx="5.2" ry="2.5" fill="#8f6132" transform="rotate(12)"/>
+                        <ellipse cx="0" cy="0" rx="2.4" ry="1.1" fill="#5e3717" transform="rotate(12)"/>
+                    </g>
+                    <g transform="translate(52, 86)" opacity="0.46">
+                        <ellipse cx="0" cy="0" rx="4.8" ry="2.4" fill="#8f6132" transform="rotate(-10)"/>
+                        <ellipse cx="0" cy="0" rx="2.1" ry="1.0" fill="#5e3717" transform="rotate(-10)"/>
+                    </g>
+                    <path d="M12,18 Q105,8 210,16 L208,34 Q105,26 14,36 Z" fill="url(#logH)" stroke="#3d230e" stroke-width="2"/>
+                    <path d="M206,16 Q305,24 406,14 L408,32 Q305,40 204,34 Z" fill="url(#logH)" stroke="#3d230e" stroke-width="2"/>
+                    <path d="M14,120 Q112,128 214,118 L212,136 Q112,146 16,138 Z" fill="url(#logH)" stroke="#3d230e" stroke-width="2"/>
+                    <path d="M210,118 Q312,110 404,122 L402,140 Q312,128 208,136 Z" fill="url(#logH)" stroke="#3d230e" stroke-width="2"/>
+                    <path d="M12,24 Q20,76 14,126 L30,126 Q36,76 28,24 Z" fill="url(#logV)" stroke="#3d230e" stroke-width="2"/>
+                    <path d="M392,22 Q384,74 390,126 L406,126 Q400,74 408,22 Z" fill="url(#logV)" stroke="#3d230e" stroke-width="2"/>
+                    <g transform="translate(88, 22)" opacity="0.72">
+                        <ellipse cx="0" cy="0" rx="5.5" ry="2.6" fill="#5e3717" transform="rotate(-6)"/>
+                        <ellipse cx="0" cy="0" rx="2.4" ry="1.1" fill="#3a1e09" transform="rotate(-6)"/>
+                    </g>
+                    <g transform="translate(316, 26)" opacity="0.7">
+                        <ellipse cx="0" cy="0" rx="5" ry="2.4" fill="#5e3717" transform="rotate(8)"/>
+                        <ellipse cx="0" cy="0" rx="2.2" ry="1.0" fill="#3a1e09" transform="rotate(8)"/>
+                    </g>
+                    <g transform="translate(124, 130)" opacity="0.7">
+                        <ellipse cx="0" cy="0" rx="6" ry="2.8" fill="#5e3717" transform="rotate(5)"/>
+                        <ellipse cx="0" cy="0" rx="2.6" ry="1.2" fill="#3a1e09" transform="rotate(5)"/>
+                    </g>
+                    <g transform="translate(302, 128)" opacity="0.72">
+                        <ellipse cx="0" cy="0" rx="5.2" ry="2.5" fill="#5e3717" transform="rotate(-7)"/>
+                        <ellipse cx="0" cy="0" rx="2.3" ry="1.1" fill="#3a1e09" transform="rotate(-7)"/>
+                    </g>
+                    <g transform="translate(22, 68)" opacity="0.68">
+                        <ellipse cx="0" cy="0" rx="2.5" ry="5" fill="#5e3717" transform="rotate(4)"/>
+                        <ellipse cx="0" cy="0" rx="1.1" ry="2.2" fill="#3a1e09" transform="rotate(4)"/>
+                    </g>
+                    <g transform="translate(398, 76)" opacity="0.68">
+                        <ellipse cx="0" cy="0" rx="2.4" ry="4.8" fill="#5e3717" transform="rotate(-5)"/>
+                        <ellipse cx="0" cy="0" rx="1.0" ry="2.1" fill="#3a1e09" transform="rotate(-5)"/>
+                    </g>
+                    <path d="M205,13 L211,36 M211,13 L205,36" stroke="#d4b37f" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M207,116 L213,139 M213,116 L207,139" stroke="#d4b37f" stroke-width="3" stroke-linecap="round"/>
+                    <g transform="translate(20, 26)">
+                        <ellipse cx="0" cy="0" rx="11" ry="12" fill="#e6c89c" stroke="#4a2b12" stroke-width="3"/>
+                        <ellipse cx="0" cy="0" rx="6.5" ry="7.2" fill="none" stroke="#9e6d3d" stroke-width="1.3"/>
+                        <circle cx="0" cy="0" r="2.2" fill="#7c4f28"/>
+                    </g>
+                    <g transform="translate(400, 23)">
+                        <ellipse cx="0" cy="0" rx="11" ry="12" fill="#e6c89c" stroke="#4a2b12" stroke-width="3"/>
+                        <ellipse cx="0" cy="0" rx="6.5" ry="7.2" fill="none" stroke="#9e6d3d" stroke-width="1.3"/>
+                        <circle cx="0" cy="0" r="2.2" fill="#7c4f28"/>
+                    </g>
+                    <g transform="translate(22, 128)">
+                        <ellipse cx="0" cy="0" rx="11" ry="12" fill="#e6c89c" stroke="#4a2b12" stroke-width="3"/>
+                        <ellipse cx="0" cy="0" rx="6.5" ry="7.2" fill="none" stroke="#9e6d3d" stroke-width="1.3"/>
+                        <circle cx="0" cy="0" r="2.2" fill="#7c4f28"/>
+                    </g>
+                    <g transform="translate(398, 129)">
+                        <ellipse cx="0" cy="0" rx="11" ry="12" fill="#e6c89c" stroke="#4a2b12" stroke-width="3"/>
+                        <ellipse cx="0" cy="0" rx="6.5" ry="7.2" fill="none" stroke="#9e6d3d" stroke-width="1.3"/>
+                        <circle cx="0" cy="0" r="2.2" fill="#7c4f28"/>
+                    </g>
+                    <text x="210" y="76" text-anchor="middle" font-size="38" fill="#43250f" font-family="'Jua', sans-serif" letter-spacing="1">포도밭의 하루</text>
+                    <text x="210" y="103" text-anchor="middle" font-size="16" fill="#6b3e1b" font-family="'Jua', sans-serif">오늘도 달콤한 수확 시작!</text>
+                </svg>
+
+                <!-- 오프닝 간판 위 랜덤 비행/휴식 새 & 나비 레이어 -->
+                <svg id="introCrittersSvg" viewBox="0 0 420 200" class="absolute inset-x-0 -top-10 w-full h-auto pointer-events-none z-40 overflow-visible">
+                    <g id="introBird" transform="translate(454, 120)">
+                        <ellipse cx="0" cy="6" rx="11" ry="8.5" fill="#5fb8e6" stroke="#2c6d91" stroke-width="1.4"/>
+                        <path d="M-10,4 L-19,0 L-16,9 Z" fill="#469cc9" stroke="#2c6d91" stroke-width="1.2"/>
+                        <ellipse id="introBirdWing" cx="-1" cy="5" rx="6.5" ry="4" fill="#7fd0f7"/>
+                        <circle cx="7" cy="-1" r="6" fill="#5fb8e6" stroke="#2c6d91" stroke-width="1.4"/>
+                        <polygon points="12,-2 18,0 12,2.5" fill="#ffbe3d" stroke="#b57d00" stroke-width="0.9"/>
+                        <circle cx="8.5" cy="-2" r="1.4" fill="#1e293b"/>
+                        <circle cx="9" cy="-2.5" r="0.5" fill="#fff"/>
+                        <path d="M-2.5,13 L-2.5,18 M2.5,13 L2.5,18" stroke="#b57d00" stroke-width="1.8" stroke-linecap="round"/>
+                    </g>
+                    <g id="introBf1" transform="translate(115, 22)">
+                        <ellipse id="introBf1L" cx="-5" cy="-2" rx="6" ry="3.8" transform="rotate(-25 -5 -2)" fill="#ffe066" stroke="#c99300" stroke-width="0.9"/>
+                        <ellipse id="introBf1R" cx="5" cy="-2" rx="6" ry="3.8" transform="rotate(25 5 -2)" fill="#ffe066" stroke="#c99300" stroke-width="0.9"/>
+                        <rect x="-1" y="-5" width="2" height="8" rx="1" fill="#4a3b2c"/>
+                    </g>
+                    <g id="introBf2" transform="translate(310, 30)">
+                        <ellipse id="introBf2L" cx="-4.5" cy="-1.5" rx="5.2" ry="3.2" transform="rotate(-25 -4.5 -1.5)" fill="#ffb3d1" stroke="#b85a82" stroke-width="0.8"/>
+                        <ellipse id="introBf2R" cx="4.5" cy="-1.5" rx="5.2" ry="3.2" transform="rotate(25 4.5 -1.5)" fill="#ffb3d1" stroke="#b85a82" stroke-width="0.8"/>
+                        <rect x="-0.9" y="-4.5" width="1.8" height="7" rx="0.9" fill="#4a3b2c"/>
+                    </g>
+                </svg>
+            </div>
+        </div>
+
+        <!-- 오프닝 오른쪽 아래 네 가지 포도 겹침 시작 아이콘 -->
+        <button id="introStartBtn" type="button" class="fixed bottom-6 right-6 z-[60] flex items-end gap-1 cursor-pointer focus:outline-none">
+            <!-- 푯말 왼쪽 옆 손흔드는 캐릭터 -->
+            <svg viewBox="0 0 110 120" class="w-36 sm:w-48 h-auto -mr-12 mb-5 z-20 shrink-0 drop-shadow-xl">
+                <rect x="38" y="88" width="12" height="18" rx="5" fill="#4a5a6a"/>
+                <rect x="58" y="88" width="12" height="18" rx="5" fill="#4a5a6a"/>
+                <ellipse cx="44" cy="107" rx="8" ry="5" fill="#6b4226"/>
+                <ellipse cx="64" cy="107" rx="8" ry="5" fill="#6b4226"/>
+                <g class="body-sway">
+                    <!-- 왼손 (동일한 둥근 카툰 손 모양) -->
+                    <g transform="translate(24, 56) rotate(24)">
+                        <rect x="0" y="0" width="12" height="22" rx="6" fill="#4f86c6"/>
+                        <path d="M0,19 Q-1,27 4,30 Q10,33 13,28 Q16,23 12,18 Z" fill="#ffe0bd" stroke="#3b5b82" stroke-width="1.5" stroke-linejoin="round"/>
+                    </g>
+                    <!-- 흔드는 오른손 (동일한 둥근 카툰 손 모양) -->
+                    <g class="hand-wave">
+                        <rect x="74" y="34" width="12" height="26" rx="6" fill="#4f86c6"/>
+                        <path d="M74,35 Q73,27 78,24 Q84,21 87,26 Q90,31 86,36 Z" fill="#ffe0bd" stroke="#3b5b82" stroke-width="1.5" stroke-linejoin="round"/>
+                    </g>
+                    <rect x="34" y="52" width="40" height="40" rx="14" fill="#f5f0e6"/>
+                    <rect x="34" y="68" width="40" height="24" rx="10" fill="#4f86c6"/>
+                    <rect x="40" y="52" width="7" height="20" fill="#4f86c6"/>
+                    <rect x="61" y="52" width="7" height="20" fill="#4f86c6"/>
+                    <circle cx="43.5" cy="70" r="2.8" fill="#f5d76e"/>
+                    <circle cx="64.5" cy="70" r="2.8" fill="#f5d76e"/>
+                    <line x1="40" y1="53" x2="71" y2="79" stroke="#3b5b82" stroke-width="4" stroke-linecap="round"/>
+                    <rect x="62" y="72" width="18" height="17" rx="5" fill="#8c5a32" stroke="#5e3a1f" stroke-width="2"/>
+                    <path d="M62,77 Q71,82 80,77" fill="none" stroke="#5e3a1f" stroke-width="2" stroke-linecap="round"/>
+                    <rect x="68.5" y="78" width="5" height="4" rx="1" fill="#f5d76e"/>
+                    <circle cx="54" cy="40" r="21" fill="#ffe0bd"/>
+                    <ellipse cx="42" cy="46" rx="4.5" ry="2.6" fill="#f58296" opacity="0.45"/>
+                    <ellipse cx="66" cy="46" rx="4.5" ry="2.6" fill="#f58296" opacity="0.45"/>
+                    <circle cx="47" cy="39" r="3" fill="#3b2b20"/>
+                    <circle cx="60" cy="39" r="3" fill="#3b2b20"/>
+                    <circle cx="46" cy="38" r="1" fill="#fff"/>
+                    <circle cx="60" cy="38" r="1" fill="#fff"/>
+                    <path d="M48,46 Q54,53 60,46" fill="none" stroke="#6b4226" stroke-width="2.5" stroke-linecap="round"/>
+                    <ellipse cx="54" cy="24" rx="37" ry="9.5" fill="#e8c07d" stroke="#8a6024" stroke-width="1.5"/>
+                    <path d="M35,23 A19,16.5 0 0,1 73,23 Z" fill="#e8c07d" stroke="#8a6024" stroke-width="1.2"/>
+                    <rect x="36" y="18" width="36" height="5.5" rx="2.5" fill="#d95c6c"/>
+                </g>
+            </svg>
+            <div class="grape-pulse drop-shadow-xl relative z-10">
+                <svg viewBox="0 0 132 108" class="w-32 h-28 sm:w-40 sm:h-32 overflow-visible">
+                    <defs>
+                        <linearGradient id="startWood" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#e3c090"/>
+                            <stop offset="55%" stop-color="#cfa46d"/>
+                            <stop offset="100%" stop-color="#a87942"/>
+                        </linearGradient>
+                        <linearGradient id="startPost" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#9e6b3f"/>
+                            <stop offset="50%" stop-color="#7c4f28"/>
+                            <stop offset="100%" stop-color="#4e2e14"/>
+                        </linearGradient>
+                    </defs>
+                    <rect x="60" y="22" width="8" height="44" rx="3.5" fill="url(#startPost)" stroke="#3d230e" stroke-width="2"/>
+                    <g transform="translate(46, 54) rotate(18)">
+                        <path d="M0,-12 L0,-20" stroke="#5c3d24" stroke-width="2.4" stroke-linecap="round"/>
+                        <ellipse cx="-5" cy="-16" rx="5.5" ry="2.8" transform="rotate(-24 -5 -16)" fill="#73bd4f" stroke="#386b24" stroke-width="1"/>
+                        <ellipse cx="5" cy="-16" rx="5.5" ry="2.8" transform="rotate(24 5 -16)" fill="#5ea83b" stroke="#386b24" stroke-width="1"/>
+                        <circle cx="-7" cy="-3" r="8" fill="#9be84d" stroke="#3f7a1c" stroke-width="1.8"/>
+                        <circle cx="7" cy="-3" r="8" fill="#9be84d" stroke="#3f7a1c" stroke-width="1.8"/>
+                        <circle cx="0" cy="8" r="8.2" fill="#9be84d" stroke="#3f7a1c" stroke-width="1.8"/>
+                        <circle cx="-9.5" cy="-5.5" r="2.2" fill="#d9f99d"/>
+                        <circle cx="4.5" cy="-5.5" r="2.2" fill="#d9f99d"/>
+                        <circle cx="-2.5" cy="5.5" r="2.2" fill="#d9f99d"/>
+                    </g>
+                    <g transform="translate(82, 54) rotate(18)">
+                        <path d="M0,-12 L0,-20" stroke="#5c3d24" stroke-width="2.4" stroke-linecap="round"/>
+                        <ellipse cx="-5" cy="-16" rx="5.5" ry="2.8" transform="rotate(-24 -5 -16)" fill="#73bd4f" stroke="#386b24" stroke-width="1"/>
+                        <ellipse cx="5" cy="-16" rx="5.5" ry="2.8" transform="rotate(24 5 -16)" fill="#5ea83b" stroke="#386b24" stroke-width="1"/>
+                        <circle cx="-7" cy="-3" r="8" fill="#d4a017" stroke="#8a6008" stroke-width="1.8"/>
+                        <circle cx="7" cy="-3" r="8" fill="#d4a017" stroke="#8a6008" stroke-width="1.8"/>
+                        <circle cx="0" cy="8" r="8.2" fill="#d4a017" stroke="#8a6008" stroke-width="1.8"/>
+                        <circle cx="-9.5" cy="-5.5" r="2.2" fill="#f7de7e"/>
+                        <circle cx="4.5" cy="-5.5" r="2.2" fill="#f7de7e"/>
+                        <circle cx="-2.5" cy="5.5" r="2.2" fill="#f7de7e"/>
+                    </g>
+                    <g transform="translate(57, 64) rotate(18)">
+                        <path d="M0,-12 L0,-20" stroke="#5c3d24" stroke-width="2.4" stroke-linecap="round"/>
+                        <ellipse cx="-5" cy="-16" rx="5.5" ry="2.8" transform="rotate(-24 -5 -16)" fill="#73bd4f" stroke="#386b24" stroke-width="1"/>
+                        <ellipse cx="5" cy="-16" rx="5.5" ry="2.8" transform="rotate(24 5 -16)" fill="#5ea83b" stroke="#386b24" stroke-width="1"/>
+                        <circle cx="-7" cy="-3" r="8" fill="#f08080" stroke="#a84444" stroke-width="1.8"/>
+                        <circle cx="7" cy="-3" r="8" fill="#f08080" stroke="#a84444" stroke-width="1.8"/>
+                        <circle cx="0" cy="8" r="8.2" fill="#f08080" stroke="#a84444" stroke-width="1.8"/>
+                        <circle cx="-9.5" cy="-5.5" r="2.2" fill="#ffd6d6"/>
+                        <circle cx="4.5" cy="-5.5" r="2.2" fill="#ffd6d6"/>
+                        <circle cx="-2.5" cy="5.5" r="2.2" fill="#ffd6d6"/>
+                    </g>
+                    <g transform="translate(71, 67) rotate(18)">
+                        <path d="M0,-12 L0,-20" stroke="#5c3d24" stroke-width="2.4" stroke-linecap="round"/>
+                        <ellipse cx="-5" cy="-16" rx="5.5" ry="2.8" transform="rotate(-24 -5 -16)" fill="#73bd4f" stroke="#386b24" stroke-width="1"/>
+                        <ellipse cx="5" cy="-16" rx="5.5" ry="2.8" transform="rotate(24 5 -16)" fill="#5ea83b" stroke="#386b24" stroke-width="1"/>
+                        <circle cx="-7" cy="-3" r="8" fill="#c43753" stroke="#6e1628" stroke-width="1.8"/>
+                        <circle cx="7" cy="-3" r="8" fill="#c43753" stroke="#6e1628" stroke-width="1.8"/>
+                        <circle cx="0" cy="8" r="8.2" fill="#c43753" stroke="#6e1628" stroke-width="1.8"/>
+                        <circle cx="-9.5" cy="-5.5" r="2.2" fill="#ff8da1"/>
+                        <circle cx="4.5" cy="-5.5" r="2.2" fill="#ff8da1"/>
+                        <circle cx="-2.5" cy="5.5" r="2.2" fill="#ff8da1"/>
+                    </g>
+                    <g transform="translate(64, 18)">
+                        <path d="M-38,-22 Q0,-26 38,-21 Q42,-8 37,6 Q0,10 -37,5 Q-42,-8 -38,-22 Z" fill="url(#startWood)" stroke="#5c3618" stroke-width="2.4"/>
+                        <path d="M-40,-24 L39,-22 L38,-15 L-39,-17 Z" fill="url(#startPost)" stroke="#3d230e" stroke-width="1.5"/>
+                        <path d="M-39,0 L38,2 L37,9 L-40,7 Z" fill="url(#startPost)" stroke="#3d230e" stroke-width="1.5"/>
+                        <circle cx="-33" cy="-14" r="3" fill="#e6c89c" stroke="#4a2b12" stroke-width="1.4"/>
+                        <circle cx="33" cy="-12" r="3" fill="#e6c89c" stroke="#4a2b12" stroke-width="1.4"/>
+                        <circle cx="-33" cy="1" r="3" fill="#e6c89c" stroke="#4a2b12" stroke-width="1.4"/>
+                        <circle cx="33" cy="3" r="3" fill="#e6c89c" stroke="#4a2b12" stroke-width="1.4"/>
+                        <text x="0" y="-2" text-anchor="middle" font-size="18" fill="#43250f" font-family="'Jua', sans-serif" letter-spacing="1.5">시작</text>
+                        <path d="M-12,7 Q0,12 12,8" fill="none" stroke="#3f6e27" stroke-width="3" stroke-linecap="round"/>
+                        <ellipse cx="-11" cy="8" rx="5.5" ry="2.6" transform="rotate(-24 -11 8)" fill="#5ea83b" stroke="#366620" stroke-width="1"/>
+                        <ellipse cx="11" cy="8" rx="5.5" ry="2.6" transform="rotate(24 11 8)" fill="#73bd4f" stroke="#366620" stroke-width="1"/>
+                    </g>
+                </svg>
+            </div>
+        </button>
+    </div>
+
+    <!-- 게임 개요 및 사계절·최종 미션 안내 페이지 -->
+    <div id="guideOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md bg-black/35 transition-opacity duration-500">
+        <div class="w-full max-w-2xl bg-[#fffdf7] rounded-3xl overflow-hidden shadow-2xl border-4 border-[#cfa46d] flex flex-col max-h-[90vh]">
+            <div class="bg-gradient-to-r from-[#e3c090] via-[#d7b079] to-[#c99b5e] text-[#43250f] px-6 py-4 flex items-center justify-between border-b-2 border-[#a87942]/40">
+                <div>
+                    <h2 class="text-2xl sm:text-3xl tracking-wide">안내서</h2>
+                    <p class="text-xs sm:text-sm text-[#6b3e1b] mt-0.5">계절을 따라 포도를 키우고 최고의 와인을 빚어보세요!</p>
+                </div>
+                <span class="text-3xl">📜</span>
+            </div>
+
+            <div class="p-4 sm:p-6 space-y-4 overflow-y-auto text-stone-800">
+                <!-- 게임 개요 -->
+                <div class="rounded-2xl p-4 bg-amber-50/90 border-2 border-amber-200">
+                    <h3 class="text-lg sm:text-xl text-amber-950 font-bold mb-1.5 flex items-center gap-1.5">
+                        <span>📖</span><span>게임 개요</span>
+                    </h3>
+                    <p class="text-sm sm:text-base text-stone-700 leading-relaxed">
+                        <b>청포도·로제·레드·골드</b> 네 가지 포도를 수확해 양조장과 오크통에서 와인을 숙성하고,
+                        <b>프리미엄 양조장</b>에서 나만의 와인브랜드를 만들어 대회에 출품하고 수상의 영광을 누리세요.
+                    </p>
+                </div>
+
+                <!-- 봄·여름·가을·겨울 미션 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="rounded-2xl p-3.5 bg-lime-50/90 border-2 border-lime-200">
+                        <div class="text-base sm:text-lg font-bold text-lime-950 mb-1">🌱 봄 미션</div>
+                        <p class="text-xs sm:text-sm text-stone-700 leading-relaxed">
+                            상큼한 <b>청포도</b>를 수확해 양조장에 재료들을 모으고 다음 계절을 위해 레벨업에 집중하세요.
+                        </p>
+                    </div>
+                    <div class="rounded-2xl p-3.5 bg-sky-50/90 border-2 border-sky-200">
+                        <div class="text-base sm:text-lg font-bold text-sky-950 mb-1">☀️ 여름 미션</div>
+                        <p class="text-xs sm:text-sm text-stone-700 leading-relaxed">
+                            달콤한 <b>로제 · 레드 포도</b>를 수확하세요. 포도밭 나무에 매달리는 <b>🍯 꿀단지</b> 생성량이 늘어납니다.
+                        </p>
+                    </div>
+                    <div class="rounded-2xl p-3.5 bg-orange-50/90 border-2 border-orange-200">
+                        <div class="text-base sm:text-lg font-bold text-orange-950 mb-1">🍂 가을 미션</div>
+                        <p class="text-xs sm:text-sm text-stone-700 leading-relaxed">
+                            진한 <b>골드 포도</b>를 수확하고, 상점에서 <b>★ 프리미엄 와인</b>을 대회에 출품해 수상하세요!
+                        </p>
+                    </div>
+                    <div class="rounded-2xl p-3.5 bg-indigo-50/90 border-2 border-indigo-200">
+                        <div class="text-base sm:text-lg font-bold text-indigo-950 mb-1">❄️ 겨울 미션</div>
+                        <p class="text-xs sm:text-sm text-stone-700 leading-relaxed">
+                            얼어붙은 호수에서 <b>얼음 낚시</b>를 즐기고, 포도밭의 <b>✂️ 겨울 가지치기</b>와 <b>❄️ 눈치우기</b>로 골드와 경험치를 얻으며 오크통 숙성에 집중하세요.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 최종 미션 -->
+                <div class="rounded-2xl p-4 bg-gradient-to-r from-amber-100 to-yellow-100 border-2 border-amber-400 shadow-sm">
+                    <h3 class="text-lg sm:text-xl text-amber-950 font-bold mb-1 flex items-center gap-1.5">
+                        <span>🏆</span><span>최종 미션</span>
+                    </h3>
+                    <p class="text-sm sm:text-base text-amber-950/90 leading-relaxed">
+                        <b>Lv.9</b> 달성 후 <b>프리미엄 양조장</b>을 해금하고, 가을 와인 대회에서
+                        <b>청포도 · 로제 · 레드 · 골드</b> ★ 프리미엄 와인으로 <b>각 3회씩 수상</b>하면 게임 클리어!
+                    </p>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-amber-50/80 border-t border-amber-200 flex justify-center">
+                <button id="guideStartBtn" type="button" class="game-btn rounded-full bg-gradient-to-b from-[#fce8b2] to-[#e4b56a] border-2 border-[#7c4f28] text-[#43250f] px-8 py-2.5 text-lg sm:text-xl font-bold tracking-wide hover:brightness-105">
+                    포도밭으로 출발하기 🌾
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 상단 HUD -->
+    <div class="pointer-events-none fixed top-2 left-2 right-2 flex flex-wrap items-start justify-between gap-2 z-10">
+        <div id="hudStatsGroup" class="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <div data-stat="season" class="hud-stat-btn cursor-pointer hud-pill rounded-full px-3 py-1 text-sm sm:text-base text-amber-950 flex items-center gap-1.5" title="계절 정보 보기">
+                <span id="seasonIcon">🌱</span>
+                <span id="hudSeason">봄</span>
+            </div>
+            <div data-stat="gold" class="hud-stat-btn cursor-pointer hud-pill rounded-full px-3 py-1 text-sm sm:text-base text-amber-900 flex items-center gap-1" title="골드 정보 보기">
+                <span>🪙</span>
+                <span id="hudGold">0</span>
+            </div>
+            <div data-stat="basket" class="hud-stat-btn cursor-pointer hud-pill rounded-full px-3 py-1 text-sm sm:text-base text-purple-900 flex items-center gap-1" title="바구니·보관 포도 보기">
+                <span>🧺</span>
+                <span id="hudBasket">0 / 20</span>
+            </div>
+            <div data-stat="wine" class="hud-stat-btn cursor-pointer hud-pill rounded-full px-3 py-1 text-sm sm:text-base text-rose-900 flex items-center gap-1" title="와인·오크통 정보 보기">
+                <span>🍾</span>
+                <span id="hudWine">0</span>
+            </div>
+            <div data-stat="honey" class="hud-stat-btn cursor-pointer hud-pill rounded-full px-3 py-1 text-sm sm:text-base text-amber-800 flex items-center gap-1" title="꿀단지 정보 보기">
+                <span>🍯</span>
+                <span id="hudHoney">0</span>
+            </div>
+            <div data-stat="level" class="hud-stat-btn cursor-pointer hud-pill rounded-full px-3 py-1 text-sm sm:text-base text-emerald-900 flex items-center gap-1.5" title="레벨·경험치 정보 보기">
+                <span>⭐</span>
+                <span id="hudLv">Lv.1</span>
+                <div class="w-16 sm:w-20 h-2.5 bg-emerald-950/15 rounded-full overflow-hidden">
+                    <div id="hudXpBar" class="h-full bg-gradient-to-r from-emerald-400 to-lime-400 rounded-full transition-all duration-200" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-1.5">
+            <button id="btnMap" class="game-btn rounded-full bg-amber-100 border-2 border-amber-300 text-amber-950 px-3 py-1.5 text-sm sm:text-base">
+                🗺️ 지도
+            </button>
+            <button id="btnShop" class="game-btn rounded-full bg-purple-200 border-2 border-purple-300 text-purple-950 px-3 py-1.5 text-sm sm:text-base">
+                🏪 상점
+            </button>
+            <button id="btnSave" class="game-btn rounded-full bg-amber-100 border-2 border-amber-300 text-amber-950 px-3 py-1.5 text-sm sm:text-base">
+                💾 저장
+            </button>
+            <button id="btnBgm" class="game-btn rounded-full bg-amber-100 border-2 border-amber-300 text-amber-950 px-3 py-1.5 text-sm sm:text-base" title="BGM 켜기/끄기">
+                🎵
+            </button>
+            <button id="btnSound" class="game-btn rounded-full bg-emerald-100 border-2 border-emerald-300 text-emerald-950 px-3 py-1.5 text-sm sm:text-base">
+                🔊
+            </button>
+            <button id="btnGuide" class="game-btn rounded-full bg-amber-100 border-2 border-amber-300 text-amber-950 px-3 py-1.5 text-sm sm:text-base" title="게임 안내서 보기">
+                📜
+            </button>
+        </div>
+    </div>
+
+    <!-- 하단 액션 버튼 -->
+    <div class="pointer-events-none fixed bottom-20 sm:bottom-4 right-4 flex flex-col items-end gap-2 z-10">
+        <button id="btnIslandBuff" class="hidden pointer-events-auto game-btn rounded-full bg-emerald-200 border-2 border-emerald-400 text-emerald-950 px-5 py-2.5 text-lg">
+            🏝️ 버프 재활성
+        </button>
+        <button id="btnBoat" class="hidden pointer-events-auto game-btn rounded-full bg-amber-200 border-2 border-amber-300 text-amber-950 px-5 py-2.5 text-lg">
+            🛶 배 타기
+        </button>
+        <button id="btnGust" class="hidden pointer-events-auto game-btn rounded-full bg-teal-200 border-2 border-teal-300 text-teal-950 px-5 py-2.5 text-lg">
+            💨 돌풍
+        </button>
+        <button id="btnSellWine" class="hidden pointer-events-auto game-btn rounded-full bg-rose-200 border-2 border-rose-300 text-rose-950 px-5 py-2.5 text-lg">
+            🍾 와인 판매
+        </button>
+    </div>
+
+    <!-- 배/데크 위 떠다니는 낚시 버튼 -->
+    <button id="btnFish" class="hidden fixed z-20 -translate-x-1/2 -translate-y-full pointer-events-auto game-btn rounded-full bg-sky-200/95 border-2 border-sky-400 text-sky-950 px-4 py-1.5 text-base sm:text-lg shadow-lg whitespace-nowrap">
+        🎣 낚시
+    </button>
+
+    <!-- 하단 고정 빠른 이동/작업 버튼 -->
+    <div class="pointer-events-none fixed bottom-4 left-4 right-4 sm:right-auto flex flex-wrap items-center gap-2 z-10">
+        <button id="btnEmptyWinery" class="pointer-events-auto game-btn rounded-full bg-purple-200 border-2 border-purple-300 text-purple-950 px-3.5 py-2 text-sm sm:text-base whitespace-nowrap">
+            🧺 양조장으로 비우기
+        </button>
+        <button id="btnOakBarrel" class="pointer-events-auto game-btn rounded-full bg-amber-200 border-2 border-amber-300 text-amber-950 px-3.5 py-2 text-sm sm:text-base whitespace-nowrap">
+            🛢️ 오크통
+        </button>
+        <button id="btnGoHome" class="pointer-events-auto game-btn rounded-full bg-lime-200 border-2 border-lime-300 text-lime-950 px-3.5 py-2 text-sm sm:text-base whitespace-nowrap">
+            🏠 집으로
+        </button>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="pointer-events-none fixed bottom-24 sm:bottom-20 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-200 max-w-[92vw]">
+        <div id="toastText" class="rounded-full bg-stone-800/85 text-amber-50 px-4 py-1.5 text-sm sm:text-base shadow-lg text-center"></div>
+    </div>
+
+    <!-- 상점 모달 -->
+    <div id="shopModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-3">
+        <div class="w-full max-w-md bg-stone-50 rounded-3xl overflow-hidden shadow-2xl border-4 border-purple-200">
+            <div class="bg-gradient-to-r from-purple-300 to-violet-300 text-purple-950 px-5 py-3 flex items-center justify-between">
+                <h2 class="text-2xl">🏪 포도밭 상점</h2>
+                <button id="closeShop" class="rounded-full bg-white/60 hover:bg-white/80 text-purple-950 w-9 h-9 text-lg">✕</button>
+            </div>
+            <div class="flex border-b border-stone-200 bg-stone-100/80 px-2 pt-2 gap-1">
+                <button data-tab="1" class="shop-tab flex-1 py-2 rounded-t-2xl text-sm sm:text-base">도구</button>
+                <button data-tab="2" class="shop-tab flex-1 py-2 rounded-t-2xl text-sm sm:text-base">양조장·스킬</button>
+                <button data-tab="3" class="shop-tab flex-1 py-2 rounded-t-2xl text-sm sm:text-base">집 꾸미기</button>
+            </div>
+            <div id="shopBody" class="p-4 space-y-2.5 max-h-[60vh] overflow-y-auto bg-stone-50"></div>
+        </div>
+    </div>
+
+    <!-- 지도 모달 -->
+    <div id="mapModal" class="hidden fixed inset-0 bg-black/45 z-40 flex items-center justify-center p-3">
+        <div class="w-full max-w-md bg-stone-50 rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-200">
+            <div class="bg-gradient-to-r from-amber-200 to-lime-200 text-amber-950 px-5 py-3 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-2xl">🗺️ 포도밭 지도</h2>
+                </div>
+                <button id="closeMap" class="rounded-full bg-white/60 hover:bg-white/80 text-amber-950 w-9 h-9 text-lg">✕</button>
+            </div>
+            <div class="p-4 flex flex-col items-center">
+                <canvas id="mapCanvas" class="w-full max-w-[340px] aspect-square rounded-2xl border-2 border-amber-200 bg-[#58b062]"></canvas>
+                <div class="mt-2.5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs sm:text-sm text-stone-700">
+                    <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#9be84d] border border-[#3f7a1c]"></span>청포도</span>
+                    <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#f08080] border border-[#a84444]"></span>로제</span>
+                    <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#c43753] border border-[#6e1628]"></span>레드</span>
+                    <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#d4a017] border border-[#8a6008]"></span>골드</span>
+                </div>
+                <div class="mt-1.5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs sm:text-sm text-stone-700">
+                    <span class="flex items-center gap-1"><span id="legendHouse" class="inline-block w-3 h-2.5 rounded-sm bg-[#c95f44] border border-[#9c432e]"></span>집</span>
+                    <span class="flex items-center gap-1"><span id="legendLake" class="inline-block w-2.5 h-2.5 rounded-full bg-[#4fa3d1] border border-[#2f7aa3]"></span>호수</span>
+                    <span class="flex items-center gap-1"><span id="legendPath" class="inline-block w-3.5 h-2 rounded-sm bg-[#dcc9a3] border border-[#b59c72]"></span>산책로</span>
+                    <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#ff3b30] border border-white shadow-sm"></span>내 위치</span>
+                </div>
+                <p class="mt-1 text-xs sm:text-sm text-amber-800 bg-amber-100/80 border border-amber-200 rounded-full px-3 py-1">👆 지도에서 원하는 위치를 누르면 캐릭터가 바로 이동해요!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 섬 휴식 버프 선택 모달 -->
+    <div id="islandBuffModal" class="hidden fixed inset-0 bg-black/45 z-40 flex items-center justify-center p-3">
+        <div class="w-full max-w-sm bg-stone-50 rounded-3xl overflow-hidden shadow-2xl border-4 border-emerald-200">
+            <div class="bg-gradient-to-r from-emerald-200 to-teal-200 text-emerald-950 px-5 py-3 flex items-center justify-between">
+                <h2 class="text-xl">🏝️ 재활성화할 버프 선택</h2>
+                <button id="closeIslandBuff" class="rounded-full bg-white/60 hover:bg-white/80 text-emerald-950 w-8 h-8 text-base">✕</button>
+            </div>
+            <div id="islandBuffList" class="p-4 space-y-2 max-h-[60vh] overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <!-- 오크통 와인 숙성 선택 모달 -->
+    <div id="oakBarrelModal" class="hidden fixed inset-0 bg-black/45 z-40 flex items-center justify-center p-3">
+        <div class="w-full max-w-md bg-stone-50 rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-300">
+            <div class="bg-gradient-to-r from-amber-200 to-orange-200 text-amber-950 px-5 py-3 flex items-center justify-between">
+                <h2 class="text-xl sm:text-2xl">🛢️ 오크통 와인 숙성 선택</h2>
+                <button id="closeOakBarrel" class="rounded-full bg-white/70 hover:bg-white/90 text-amber-950 w-9 h-9 text-lg">✕</button>
+            </div>
+            <div id="oakBarrelBody" class="p-4 space-y-2.5 max-h-[68vh] overflow-y-auto bg-stone-50"></div>
+        </div>
+    </div>
+
+    <!-- 와인 저장고 (재고 · 판매 · 대회 출품) 모달 -->
+    <div id="cellarModal" class="hidden fixed inset-0 bg-black/45 z-40 flex items-center justify-center p-3">
+        <div class="w-full max-w-md bg-stone-50 rounded-3xl overflow-hidden shadow-2xl border-4 border-rose-200">
+            <div class="bg-gradient-to-r from-rose-200 to-amber-200 text-rose-950 px-5 py-3 flex items-center justify-between">
+                <h2 class="text-xl sm:text-2xl">🍾 와인 저장고</h2>
+                <button id="closeCellar" class="rounded-full bg-white/70 hover:bg-white/90 text-rose-950 w-9 h-9 text-lg">✕</button>
+            </div>
+            <div id="cellarBody" class="p-4 space-y-2.5 max-h-[68vh] overflow-y-auto bg-stone-50"></div>
+        </div>
+    </div>
+
+    <!-- 세부 현황 모달 -->
+    <div id="statsModal" class="hidden fixed inset-0 bg-black/45 z-40 flex items-center justify-center p-3">
+        <div class="w-full max-w-md bg-stone-50 rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-200">
+            <div class="bg-gradient-to-r from-amber-200 to-orange-200 text-amber-950 px-5 py-3 flex items-center justify-between">
+                <h2 id="statsTitle" class="text-2xl">📊 세부 현황</h2>
+                <button id="closeStats" class="rounded-full bg-white/60 hover:bg-white/80 text-amber-950 w-9 h-9 text-lg">✕</button>
+            </div>
+            <div id="statsBody" class="p-4 space-y-3 max-h-[68vh] overflow-y-auto bg-stone-50 text-stone-800"></div>
+        </div>
+    </div>
+
+    <script>
+        // 오프닝 화면 파랑새 & 나비 2마리 비행/착지 애니메이션
+        (function initIntroCritters() {
+            const birdEl = document.getElementById('introBird');
+            const birdWing = document.getElementById('introBirdWing');
+            const bf1El = document.getElementById('introBf1');
+            const bf1L = document.getElementById('introBf1L');
+            const bf1R = document.getElementById('introBf1R');
+            const bf2El = document.getElementById('introBf2');
+            const bf2L = document.getElementById('introBf2L');
+            const bf2R = document.getElementById('introBf2R');
+            if (!birdEl || !bf1El || !bf2El) return;
+
+            const signSpots = [
+                { x: 64,  y: 28 },
+                { x: 140, y: 26 },
+                { x: 210, y: 24 },
+                { x: 290, y: 28 },
+                { x: 356, y: 30 },
+            ];
+            const leftEndSpot = { x: 36, y: 26 };
+            const midSpot = { x: 210, y: 24 };
+            const grapeSpot = { x: 28, y: 255 };
+
+            function getScreenFlightSpot(preferEdge = false) {
+                const vw = window.innerWidth || 800;
+                const vh = window.innerHeight || 600;
+                const signRect = birdEl.closest('svg')?.getBoundingClientRect();
+                const scaleX = signRect && signRect.width > 0 ? 420 / signRect.width : 0.7;
+                const scaleY = signRect && signRect.height > 0 ? 200 / signRect.height : 0.45;
+                const originX = signRect ? -signRect.left * scaleX : -220;
+                const originY = signRect ? -signRect.top * scaleY : -120;
+                const spanX = vw * scaleX;
+                const spanY = vh * scaleY;
+
+                const marginX = spanX * 0.08;
+                const marginY = spanY * 0.10;
+                let x = originX + marginX + Math.random() * Math.max(80, spanX - marginX * 2);
+                let y = originY + marginY + Math.random() * Math.max(80, spanY - marginY * 2);
+
+                if (preferEdge) {
+                    const side = Math.floor(Math.random() * 4);
+                    if (side === 0) x = originX + marginX;
+                    else if (side === 1) x = originX + spanX - marginX;
+                    else if (side === 2) y = originY + marginY;
+                    else y = originY + spanY * 0.78;
+                }
+                return { x, y };
+            }
+
+            const bird = {
+                el: birdEl, wing: birdWing,
+                x: -120, y: -40, sx: -120, sy: -40, tx: 360, ty: 20, cx: 120, cy: -140,
+                mode: 'fly', t: 0, dur: 4.8, facing: 1,
+                spotType: 'sky',
+            };
+
+            const bf1 = {
+                id: 'bf1', el: bf1El, wL: bf1L, wR: bf1R,
+                x: -180, y: 120, sx: -180, sy: 120, tx: 220, ty: -60, cx: 20, cy: -180,
+                mode: 'fly', t: 0, dur: 5.2, phase: 0,
+                targetType: 'sky', goLeftAfterHat: false,
+            };
+            const bf2 = {
+                id: 'bf2', el: bf2El, wL: bf2L, wR: bf2R,
+                x: 560, y: 140, sx: 560, sy: 140, tx: 90, ty: 210, cx: 340, cy: -90,
+                mode: 'fly', t: 0, dur: 5.6, phase: 1.7,
+                targetType: 'sky', goLeftAfterHat: false,
+            };
+
+            function launchBird(toSpot, isPerch = false) {
+                bird.sx = bird.x;
+                bird.sy = bird.y;
+                bird.tx = toSpot.x;
+                bird.ty = toSpot.y;
+                const dx = bird.tx - bird.sx;
+                const dy = bird.ty - bird.sy;
+                const dist = Math.hypot(dx, dy);
+                const nx = dist > 1 ? -dy / dist : 0;
+                const ny = dist > 1 ? dx / dist : 1;
+                const arcSign = Math.random() < 0.5 ? -1 : 1;
+                const arcAmp = Math.min(180, Math.max(65, dist * 0.28)) * arcSign;
+                bird.cx = (bird.sx + bird.tx) / 2 + nx * arcAmp;
+                bird.cy = (bird.sy + bird.ty) / 2 + ny * arcAmp;
+                bird.mode = 'fly';
+                bird.t = 0;
+                bird.dur = Math.max(7.5, Math.min(13.5, dist / 52));
+                bird.facing = dx >= -2 ? 1 : -1;
+                bird.spotType = isPerch ? 'sign' : 'sky';
+            }
+
+            function launchButterfly(b, toSpot, type) {
+                b.sx = b.x;
+                b.sy = b.y;
+                b.tx = toSpot.x;
+                b.ty = toSpot.y;
+                const dx = b.tx - b.sx;
+                const dy = b.ty - b.sy;
+                const dist = Math.hypot(dx, dy);
+                const lift = 45 + Math.random() * 95;
+                b.cx = (b.sx + b.tx) / 2 + (Math.random() - 0.5) * 170;
+                b.cy = (b.sy + b.ty) / 2 - lift;
+                b.mode = 'fly';
+                b.t = 0;
+                b.dur = Math.max(3.8, Math.min(7.2, dist / 72));
+                b.targetType = type;
+            }
+
+            launchBird(getScreenFlightSpot(false), false);
+            launchButterfly(bf1, getScreenFlightSpot(false), 'sky');
+            launchButterfly(bf2, getScreenFlightSpot(true), 'sky');
+
+            let last = performance.now();
+            function tick(now) {
+                const intro = document.getElementById('introOverlay');
+                if (!intro) return;
+                const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+                last = now;
+
+                bird.t += dt / Math.max(1, bird.dur);
+                const pBird = Math.min(1, bird.t);
+                const uBird = 1 - pBird;
+                bird.x = uBird * uBird * bird.sx + 2 * uBird * pBird * bird.cx + pBird * pBird * bird.tx;
+                bird.y = uBird * uBird * bird.sy + 2 * uBird * pBird * bird.cy + pBird * pBird * bird.ty;
+
+                const flapCycle = Math.sin(now * 0.0115);
+                const glideGate = Math.max(0, Math.min(1, (flapCycle + 0.35) / 1.35));
+                const flapWave = Math.sin(now * 0.036) * glideGate;
+                const wingOffsetY = -flapWave * 5.2;
+                const wingAngle = -flapWave * 34;
+                const wingRy = 2.4 + Math.abs(flapWave) * 3.4;
+                bird.wing.setAttribute('transform', `translate(-1, ${wingOffsetY.toFixed(2)}) rotate(${wingAngle.toFixed(1)})`);
+                bird.wing.setAttribute('ry', wingRy.toFixed(2));
+
+                if (bird.t >= 1) {
+                    launchBird(getScreenFlightSpot(false), false);
+                }
+                bird.el.setAttribute('transform', `translate(${bird.x.toFixed(1)}, ${bird.y.toFixed(1)}) scale(${bird.facing}, 1)`);
+
+                [bf1, bf2].forEach(b => {
+                    b.phase += dt * 11;
+                    const speedPulse = 0.92 + 0.28 * Math.sin(b.phase * 0.35);
+                    b.t += (dt * speedPulse) / Math.max(0.5, b.dur);
+                    const u = 1 - Math.min(1, b.t);
+                    const p = Math.min(1, b.t);
+                    const flutterX = Math.cos(b.phase * 0.42) * 12;
+                    const flutterY = Math.sin(b.phase * 0.65) * 14;
+                    b.x = u * u * b.sx + 2 * u * p * b.cx + p * p * b.tx + flutterX;
+                    b.y = u * u * b.sy + 2 * u * p * b.cy + p * p * b.ty + flutterY;
+
+                    const flap = 0.35 + Math.abs(Math.sin(b.phase * 1.15)) * 0.75;
+                    b.wL.setAttribute('transform', `rotate(-25 -5 -2) scale(${flap.toFixed(2)}, 1)`);
+                    b.wR.setAttribute('transform', `rotate(25 5 -2) scale(${flap.toFixed(2)}, 1)`);
+
+                    if (b.t >= 1) {
+                        const r = Math.random();
+                        if (r < 0.72) {
+                            launchButterfly(b, getScreenFlightSpot(false), 'sky');
+                        } else if (r < 0.86) {
+                            launchButterfly(b, grapeSpot, 'grape');
+                        } else {
+                            const spot = signSpots[Math.floor(Math.random() * signSpots.length)] || leftEndSpot || midSpot;
+                            launchButterfly(b, spot, 'sign');
+                        }
+                    }
+                    b.el.setAttribute('transform', `translate(${b.x.toFixed(1)}, ${b.y.toFixed(1)})`);
+                });
+
+                requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+        })();
+    </script>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const mapCanvas = document.getElementById('mapCanvas');
+        const mapCtx = mapCanvas.getContext('2d');
+
+        let dpr = 1;
+        function resize() {
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(window.innerWidth * dpr);
+            canvas.height = Math.floor(window.innerHeight * dpr);
+        }
+        window.addEventListener('resize', resize);
+
+        const SAVE_KEY = 'grape_harvest_save_v1';
+        const TILE = 48;
+        const COLS = 84;
+        const ROWS = 84;
+        const WORLD_W = COLS * TILE;
+        const WORLD_H = ROWS * TILE;
+        const CX = WORLD_W / 2;
+        const CY = WORLD_H / 2;
+        const YARD_RX = 250;
+        const YARD_RY = 185;
+
+        const HOUSE = { x: CX - 95, y: CY - 38, w: 108, h: 78 };
+        const BREWERY = { x: CX + 92, y: CY - 36, w: 96, h: 76 };
+        const CELLAR = { x: CX + 12, y: CY + 62, w: 94, h: 70 };
+        const LAKE = { x: CX + 780, y: CY + 630, rx: 195, ry: 145 };
+        const ISLAND = { x: LAKE.x - 10, y: LAKE.y + 4, rx: 56, ry: 40 };
+        const DOCKS = [
+            { x: LAKE.x + LAKE.rx + 6, y: LAKE.y, side: 'right' },
+            { x: LAKE.x, y: LAKE.y - LAKE.ry - 6, side: 'top' },
+        ];
+        const WINERY = { x: BREWERY.x, y: BREWERY.y + 46 };
+
+        const SEASONS = [
+            { name: '봄', icon: '🌱', dur: 180 },
+            { name: '여름', icon: '☀️', dur: 180 },
+            { name: '가을', icon: '🍂', dur: 180 },
+            { name: '겨울', icon: '❄️', dur: 180 },
+        ];
+        const BREW_TIMES = { green: 45, rose: 60, red: 75, gold: 90 };
+
+        const state = {
+            year: 1,
+            seasonIdx: 0,
+            seasonTimer: 0,
+            gold: 0,
+            xp: 0,
+            level: 1,
+            basket: 0,
+            basketCap: 20,
+            grapesStored: 0,
+            wine: 0,
+            oakBarrels: 1,
+            oakTarget: 'green',
+            oakBarrelSlots: ['green'],
+            goldBreweryUnlocked: false,
+            goldBreweryActive: false,
+            brewingQueue: [],
+            speedLv: 1,
+            basketLv: 1,
+            toolLv: { green: 1, rose: 1, red: 1, gold: 1 },
+            storedByType: { green: 0, rose: 0, red: 0, gold: 0 },
+            wineByType: { green: 0, rose: 0, red: 0, gold: 0 },
+            premiumWineByType: { green: 0, rose: 0, red: 0, gold: 0 },
+            awardsByType: { green: 0, rose: 0, red: 0, gold: 0 },
+            honey: 0,
+            gameCleared: false,
+            houseStyle: 0,
+            houseDecor: { flowers: false, lantern: false, wreath: false },
+            flowerCount: 0,
+            lanternCount: 0,
+            gustUnlocked: false,
+            gustUpgraded: false,
+            gustCooldown: 0,
+            areaBuffTimers: { green: 0, rose: 0, red: 0, gold: 0 },
+            fishCooldown: 0,
+            fishSpeedTimer: 0,
+            fishSuccessCount: 0,
+            islandRestCount: 0,
+            wasOnIsland: false,
+            islandBuffPending: false,
+            honeySpawnTimer: 42,
+            fertilizer: { green: false, rose: false, red: false, gold: false },
+            shopTab: 1,
+            soundOn: true,
+            bgmOn: true,
+        };
+
+        const player = {
+            x: CX,
+            y: CY + YARD_RY - 28,
+            step: 0,
+            inBoat: false,
+            harvestTimer: 0,
+        };
+
+        const GRAPE_TYPES = {
+            green: { name: '청포도', unlockLv: 1, main: '#9be84d', dark: '#3f7a1c', light: '#b9eb75', pop: '#9be84d' },
+            rose:  { name: '로제',   unlockLv: 3, main: '#f08080', dark: '#a84444', light: '#ffd6d6', pop: '#f08080' },
+            red:   { name: '레드',   unlockLv: 4, main: '#c43753', dark: '#6e1628', light: '#ff8da1', pop: '#c43753' },
+            gold:  { name: '골드',   unlockLv: 5, main: '#d4a017', dark: '#8a6008', light: '#f7de7e', pop: '#d4a017' },
+        };
+
+        const SEASON_GRAPES = {
+            0: ['green'],
+            1: ['rose', 'red'],
+            2: ['gold'],
+            3: [],
+        };
+        const GRAPE_SEASON_NAME = {
+            green: '봄',
+            rose: '여름',
+            red: '여름',
+            gold: '가을',
+        };
+
+        function getGrapeIconSvg(type, size = 18) {
+            const g = GRAPE_TYPES[type] || GRAPE_TYPES.green;
+            return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="inline-block align-middle -mt-0.5 shrink-0">
+                <path d="M12,7 L12,3" stroke="#5c3d24" stroke-width="2" stroke-linecap="round"/>
+                <ellipse cx="9.2" cy="5.2" rx="3.2" ry="1.8" transform="rotate(-24 9.2 5.2)" fill="#73bd4f" stroke="#386b24" stroke-width="0.9"/>
+                <ellipse cx="14.8" cy="5.2" rx="3.2" ry="1.8" transform="rotate(24 14.8 5.2)" fill="#5ea83b" stroke="#386b24" stroke-width="0.9"/>
+                <circle cx="8.5" cy="11.2" r="4.1" fill="${g.main}" stroke="${g.dark}" stroke-width="1.2"/>
+                <circle cx="15.5" cy="11.2" r="4.1" fill="${g.main}" stroke="${g.dark}" stroke-width="1.2"/>
+                <circle cx="12" cy="16.5" r="4.3" fill="${g.main}" stroke="${g.dark}" stroke-width="1.2"/>
+                <circle cx="7.2" cy="9.9" r="1.2" fill="${g.light}"/>
+                <circle cx="14.2" cy="9.9" r="1.2" fill="${g.light}"/>
+                <circle cx="10.7" cy="15.2" r="1.2" fill="${g.light}"/>
+            </svg>`;
+        }
+
+        function drawMiniGrapeIcon(targetCtx, x, y, type) {
+            const g = GRAPE_TYPES[type] || GRAPE_TYPES.green;
+            targetCtx.save();
+            targetCtx.translate(x, y);
+            const dot = (bx, by, r) => {
+                targetCtx.fillStyle = g.dark;
+                targetCtx.beginPath();
+                targetCtx.arc(bx, by, r + 0.6, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.fillStyle = g.main;
+                targetCtx.beginPath();
+                targetCtx.arc(bx, by, r, 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.fillStyle = g.light;
+                targetCtx.beginPath();
+                targetCtx.arc(bx - r * 0.32, by - r * 0.32, r * 0.3, 0, Math.PI * 2);
+                targetCtx.fill();
+            };
+            targetCtx.strokeStyle = '#5c3d24';
+            targetCtx.lineWidth = 1.4;
+            targetCtx.beginPath();
+            targetCtx.moveTo(0, -1.5);
+            targetCtx.lineTo(0, -5);
+            targetCtx.stroke();
+            targetCtx.fillStyle = '#73bd4f';
+            targetCtx.beginPath();
+            targetCtx.ellipse(-2.8, -3.6, 2.6, 1.3, -0.4, 0, Math.PI * 2);
+            targetCtx.ellipse(2.8, -3.6, 2.6, 1.3, 0.4, 0, Math.PI * 2);
+            targetCtx.fill();
+            dot(-2.8, 0.2, 2.7);
+            dot(2.8, 0.2, 2.7);
+            dot(0, 4.0, 2.9);
+            targetCtx.restore();
+        }
+
+        const vines = [];
+        const landmarks = [];
+        const pathDecor = [];
+        const butterflies = [];
+        const snowPiles = [];
+        const lakeFishes = [
+            { active: false, timer: 1.4, x: 0, y: 0, t: 0, dur: 0.9, dir: 1, body: '#fb923c', belly: '#fed7aa', tail: '#f97316', scale: 1.0 },
+            { active: false, timer: 3.6, x: 0, y: 0, t: 0, dur: 0.85, dir: -1, body: '#38bdf8', belly: '#bae6fd', tail: '#0284c7', scale: 0.88 },
+        ];
+        const islandBirds = [
+            { id: 0, bodyCol: '#2176b8', tailCol: '#155080', facing: 1, mode: 'perch', spot: 'tree', nextSpot: 'bench', timer: 2.5, flyDur: 3.0, treeOffset: { x: -8, y: -34 }, benchOffset: { x: -6, y: -12 }, shoulderOffset: { x: -12, y: -11 }, phase: 0, x: 0, y: 0 },
+            { id: 1, bodyCol: '#f59ab0', tailCol: '#d9738c', facing: -1, mode: 'perch', spot: 'tree', nextSpot: 'bench', timer: 5.5, flyDur: 3.0, treeOffset: { x: 9, y: -31 }, benchOffset: { x: 7, y: -12 }, shoulderOffset: { x: 12, y: -11 }, phase: 1.8, x: 0, y: 0 },
+        ];
+
+        function isNearLandmark(x, y, pad = 34) {
+            return landmarks.some(lm => Math.hypot(x - lm.x, y - lm.y) < lm.r + pad);
+        }
+
+        function initLandmarks() {
+            landmarks.length = 0;
+            const types = ['tree', 'tree', 'rock', 'tree', 'bush', 'tree', 'rock'];
+            for (let r = 3; r < ROWS - 3; r += 4) {
+                for (let c = 3; c < COLS - 3; c += 4) {
+                    const seed = r * 251 + c * 97;
+                    if ((seed % 100) > 50) continue;
+                    const x = c * TILE + Math.sin(seed * 0.37) * 48;
+                    const y = r * TILE + Math.cos(seed * 0.53) * 48;
+                    if (isInYard(x, y) || isInLake(x, y) || isOnPath(x, y) || isOnIsland(x, y)) continue;
+                    if (Math.hypot(x - CX, y - CY) < YARD_RX + 95) continue;
+                    if (landmarks.some(lm => Math.hypot(x - lm.x, y - lm.y) < 130)) continue;
+                    const kind = types[Math.abs(seed) % types.length];
+                    const scale = 0.85 + ((Math.abs(seed) % 35) / 100);
+                    landmarks.push({
+                        x, y, kind, scale,
+                        r: kind === 'tree' ? 22 * scale : kind === 'rock' ? 18 * scale : 15 * scale,
+                        hasHoney: false,
+                    });
+                }
+            }
+            refreshTreeHoney(0.39);
+        }
+        initLandmarks();
+
+        function refreshTreeHoney(ratio = 0.39) {
+            const trees = landmarks.filter(lm => lm.kind === 'tree');
+            if (trees.length === 0) return;
+            trees.forEach(tree => { tree.hasHoney = false; });
+            if (state.seasonIdx === 3) return;
+            const seasonMult = state.seasonIdx === 0 ? 0.2 : state.seasonIdx === 1 ? 2.0 : 1.0;
+            const adjustedRatio = Math.min(0.85, Math.max(0.05, ratio * seasonMult));
+            const targetCount = Math.max(1, Math.round(trees.length * adjustedRatio));
+            const indices = trees.map((_, idx) => idx);
+            for (let i = indices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indices[i], indices[j]] = [indices[j], indices[i]];
+            }
+            const chosen = [];
+            const trySelect = (minDist) => {
+                for (const idx of indices) {
+                    if (chosen.length >= targetCount) break;
+                    const t = trees[idx];
+                    if (t.hasHoney) continue;
+                    if (chosen.every(c => Math.hypot(c.x - t.x, c.y - t.y) >= minDist)) {
+                        t.hasHoney = true;
+                        chosen.push(t);
+                    }
+                }
+            };
+            trySelect(260);
+            if (chosen.length < targetCount) trySelect(170);
+            if (chosen.length < targetCount) trySelect(0);
+        }
+
+        function spawnSnowPiles() {
+            snowPiles.length = 0;
+            const targetCount = 42;
+            let tries = 0;
+            while (snowPiles.length < targetCount && tries < 600) {
+                tries++;
+                const x = TILE * 2 + Math.random() * (WORLD_W - TILE * 4);
+                const y = TILE * 2 + Math.random() * (WORLD_H - TILE * 4);
+                if (isInLake(x, y) || isOnIsland(x, y)) continue;
+                if (snowPiles.some(s => Math.hypot(s.x - x, s.y - y) < 120)) continue;
+                snowPiles.push({ x, y, r: 16 + Math.random() * 6 });
+            }
+        }
+
+        function initPathDecor() {
+            pathDecor.length = 0;
+            butterflies.length = 0;
+            const flowerColors = ['#fff5f8', '#ffe066', '#ffd1df', '#c7e8ff'];
+            const wingColors = ['#ffe066', '#ffb3d1', '#a5d8ff', '#fff3e0'];
+            const placedClusters = [];
+            const candidates = [];
+            for (let x = TILE * 3; x <= WORLD_W - TILE * 3; x += 96) {
+                const y = CY + Math.sin((x - CX) * 0.008) * 34;
+                candidates.push({ x, y, nx: 0, ny: 1 });
+            }
+            for (let y = TILE * 3; y <= WORLD_H - TILE * 3; y += 96) {
+                const x = CX + Math.sin((y - CY) * 0.008) * 34;
+                candidates.push({ x, y, nx: 1, ny: 0 });
+            }
+            for (let i = 0; i < 60; i++) {
+                const a = (i / 60) * Math.PI * 2;
+                const r = TILE * 30.75 + Math.sin(a * 4) * 34;
+                candidates.push({ x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r, nx: Math.cos(a), ny: Math.sin(a) });
+            }
+            for (let i = candidates.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % (i + 1));
+                [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+            }
+            let clusterCount = 0;
+            let lastSide = 1;
+            for (let i = 0; i < candidates.length && clusterCount < 24; i++) {
+                const c = candidates[i];
+                const seed = i * 911 + 17;
+                const side = -lastSide;
+                const edgeOffset = 18 + (Math.abs(Math.cos(seed * 0.41)) * 9);
+                const cx0 = c.x + c.nx * side * edgeOffset;
+                const cy0 = c.y + c.ny * side * edgeOffset;
+                if (isInYard(cx0, cy0) || isInLake(cx0, cy0) || isOnIsland(cx0, cy0)) continue;
+                if (Math.hypot(cx0 - player.x, cy0 - player.y) < 120) continue;
+                if (placedClusters.some(p => Math.hypot(cx0 - p.x, cy0 - p.y) < 280)) continue;
+                lastSide = side;
+                placedClusters.push({ x: cx0, y: cy0 });
+                clusterCount++;
+                const rockN = 2 + (i % 2);
+                for (let r = 0; r < rockN; r++) {
+                    const a = (r / rockN) * Math.PI * 2 + seed * 0.1;
+                    const dist = 5 + (r * 6);
+                    pathDecor.push({ x: cx0 + Math.cos(a) * dist, y: cy0 + Math.sin(a) * dist, kind: 'pebble', size: 0.75 + ((i + r) % 4) * 0.14, rot: (seed + r * 37) % 314 / 100, color: '#9c9284' });
+                }
+                const grassN = 3 + (i % 2);
+                for (let g = 0; g < grassN; g++) {
+                    const a = (g / grassN) * Math.PI * 2 + 0.5;
+                    const dist = 8 + (g % 2) * 7;
+                    pathDecor.push({ x: cx0 + Math.cos(a) * dist, y: cy0 + Math.sin(a) * dist, kind: 'grass', size: 0.85 + ((i + g) % 3) * 0.16, rot: 0, color: '#539e48' });
+                }
+                const flowerN = 2 + (i % 2);
+                for (let f = 0; f < flowerN; f++) {
+                    const a = (f / flowerN) * Math.PI * 2 + 1.1;
+                    const dist = 6 + f * 6;
+                    pathDecor.push({ x: cx0 + Math.cos(a) * dist, y: cy0 + Math.sin(a) * dist, kind: 'flower', size: 0.85 + ((i + f) % 3) * 0.15, rot: (seed + f * 53) % 314 / 100, color: flowerColors[(i + f) % flowerColors.length] });
+                }
+                const bfN = (clusterCount % 2 === 0) ? 2 : 1;
+                for (let b = 0; b < bfN; b++) {
+                    butterflies.push({ x: cx0, y: cy0, baseX: cx0 + (b === 1 ? 10 : -8), baseY: cy0 + (b === 1 ? -6 : 6), phase: (clusterCount + b) * 1.7, speed: 0.9 + ((clusterCount + b) % 3) * 0.25, color: wingColors[(clusterCount + b) % wingColors.length] });
+                }
+            }
+        }
+        initPathDecor();
+
+        function getGrapeTypeByPos(x, y) {
+            const dx = x - CX;
+            const dy = y - CY;
+            const dist = Math.hypot(dx / 1.08, dy);
+            const maxDist = Math.hypot(WORLD_W / 2, WORLD_H / 2);
+            const ratio = dist / maxDist;
+            const wave = Math.sin(x * 0.0045) * 0.025 + Math.cos(y * 0.0045) * 0.025;
+            const t = ratio + wave;
+            if (t < 0.34) return 'green';
+            if (t < 0.56) return 'rose';
+            if (dx < 0 && dy > 0 && t >= 0.64) return 'gold';
+            if (t < 0.77) return 'red';
+            return 'gold';
+        }
+
+        function isOnPath(x, y, pad = 0) {
+            const dx = x - CX;
+            const dy = y - CY;
+            const waveX = Math.sin(dx * 0.008) * 34;
+            const waveY = Math.sin(dy * 0.008) * 34;
+            if (Math.abs(dy - waveX) < 34 + pad) return true;
+            if (Math.abs(dx - waveY) < 34 + pad) return true;
+            const r = Math.hypot(dx, dy);
+            const ringR = TILE * 30.75 + Math.sin(Math.atan2(dy, dx) * 4) * 34;
+            if (Math.abs(r - ringR) < 34 + pad) return true;
+            return false;
+        }
+
+        function isInYard(x, y) {
+            const nx = (x - CX) / (YARD_RX + 14);
+            const ny = (y - CY) / (YARD_RY + 14);
+            return (nx * nx + ny * ny) <= 1;
+        }
+
+        function isInLake(x, y, pad = 0) {
+            const dx = x - LAKE.x;
+            const dy = y - LAKE.y;
+            const angle = Math.atan2(dy, dx);
+            const wobble = 1 + Math.sin(angle * 3) * 0.08 + Math.cos(angle * 2) * 0.05;
+            const nx = dx / (LAKE.rx * wobble + pad);
+            const ny = dy / (LAKE.ry * wobble + pad);
+            return (nx * nx + ny * ny) <= 1;
+        }
+
+        function isOnIsland(x, y) {
+            const nx = (x - ISLAND.x) / (ISLAND.rx + 4);
+            const ny = (y - ISLAND.y) / (ISLAND.ry + 4);
+            return (nx * nx + ny * ny) <= 1;
+        }
+
+        function isOnDock(x, y, pad = 16) {
+            return DOCKS.some(d => {
+                const dw = d.side === 'right' ? 54 : 36;
+                const dh = d.side === 'right' ? 36 : 54;
+                return Math.abs(x - d.x) <= dw / 2 + pad && Math.abs(y - d.y) <= dh / 2 + pad;
+            });
+        }
+
+        function initVines() {
+            vines.length = 0;
+            const gridAngle = 0.08;
+            const cosA = Math.cos(gridAngle);
+            const sinA = Math.sin(gridAngle);
+            for (let r = -4; r < ROWS + 4; r++) {
+                const row = [];
+                for (let c = -4; c < COLS + 4; c++) {
+                    const seed = r * 137 + c * 311;
+                    const lx = (c * TILE + TILE / 2) - CX;
+                    const ly = (r * TILE + TILE / 2) - CY;
+                    const x = CX + lx * cosA - ly * sinA;
+                    const y = CY + lx * sinA + ly * cosA;
+                    if (x < TILE || x > WORLD_W - TILE || y < TILE || y > WORLD_H - TILE) continue;
+                    const tilt = 0.38 + Math.sin(seed * 0.41) * 0.06;
+                    const blocked = isInYard(x, y) || isInLake(x, y, 28) || isOnPath(x, y, 16) || isOnIsland(x, y) || isOnDock(x, y) || isNearLandmark(x, y, 22);
+                    row.push({ x, y, tilt, scale: 1, active: !blocked, hasGrape: !blocked, stage: 3, type: getGrapeTypeByPos(x, y) });
+                }
+                if (row.length > 0) vines.push(row);
+            }
+            for (let r = 1; r < vines.length - 1; r++) {
+                for (let c = 1; c < vines[r].length - 1; c++) {
+                    const v = vines[r][c];
+                    if (!v || !v.active) continue;
+                    const counts = { green: 0, rose: 0, red: 0, gold: 0 };
+                    let total = 0;
+                    for (let dr = -1; dr <= 1; dr++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            if (dr === 0 && dc === 0) continue;
+                            const nb = vines[r + dr] && vines[r + dr][c + dc];
+                            if (nb && nb.active) { counts[nb.type] = (counts[nb.type] || 0) + 1; total++; }
+                        }
+                    }
+                    if (total >= 5 && (counts[v.type] || 0) <= 1) {
+                        const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+                        if (best && best[1] >= 4) v.type = best[0];
+                    }
+                }
+            }
+        }
+        initVines();
+
+        function saveGame(showMsg = true) {
+            try {
+                const payload = { state: { ...state }, player: { x: player.x, y: player.y, inBoat: player.inBoat }, savedAt: Date.now() };
+                localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+                if (showMsg) showToast('💾 진행 상황을 저장했어요!');
+            } catch (e) {
+                if (showMsg) showToast('⚠️ 저장에 실패했어요.');
+            }
+        }
+
+        function loadGame() {
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                if (data.state) {
+                    Object.assign(state, data.state);
+                    if (!Array.isArray(state.brewingQueue)) state.brewingQueue = [];
+                    if (!Array.isArray(state.oakBarrelSlots)) state.oakBarrelSlots = [];
+                    ensureOakBarrelSlots();
+                    if (!state.premiumWineByType) state.premiumWineByType = { green: 0, rose: 0, red: 0, gold: 0 };
+                    if (!state.awardsByType) state.awardsByType = { green: 0, rose: 0, red: 0, gold: 0 };
+                    if (!state.areaBuffTimers) state.areaBuffTimers = { green: 0, rose: 0, red: 0, gold: 0 };
+                    if (typeof state.honey !== 'number') state.honey = 0;
+                }
+                if (data.player) {
+                    player.x = data.player.x ?? player.x;
+                    player.y = data.player.y ?? player.y;
+                    player.inBoat = !!data.player.inBoat;
+                }
+                showToast('📂 저장된 진행 상황을 불러왔어요!');
+            } catch (e) {}
+        }
+
+        const particles = [];
+        function spawnPop(x, y, color) {
+            for (let i = 0; i < 6; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const sp = 40 + Math.random() * 65;
+                particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.42, max: 0.42, color });
+            }
+        }
+
+        let audioCtx = null;
+        let bgmTimer = null;
+        let bgmStep = 0;
+        const BGM_WALTZ_CHORDS = [
+            [261.63, 329.63, 392.00],
+            [220.00, 261.63, 329.63],
+            [174.61, 220.00, 261.63],
+            [196.00, 246.94, 293.66],
+        ];
+
+        function startBgmLoop() {
+            if (bgmTimer) return;
+            bgmTimer = setInterval(() => { playBgmStep(); }, 310);
+        }
+
+        function playBgmStep() {
+            if (!state.bgmOn || !audioCtx || audioCtx.state !== 'running') return;
+            try {
+                const now = audioCtx.currentTime;
+                const bar = Math.floor(bgmStep / 3) % BGM_WALTZ_CHORDS.length;
+                const beat = bgmStep % 3;
+                const chord = BGM_WALTZ_CHORDS[bar];
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(680, now);
+                filter.connect(audioCtx.destination);
+                if (beat === 0) {
+                    const bass = audioCtx.createOscillator();
+                    const bGain = audioCtx.createGain();
+                    bass.type = 'triangle';
+                    bass.frequency.setValueAtTime(chord[0] * 0.5, now);
+                    bGain.gain.setValueAtTime(0.0001, now);
+                    bGain.gain.linearRampToValueAtTime(0.0168, now + 0.04);
+                    bGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+                    bass.connect(bGain); bGain.connect(filter);
+                    bass.start(now); bass.stop(now + 0.55);
+                } else {
+                    chord.forEach((freq) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now);
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.linearRampToValueAtTime(0.0072, now + 0.03);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+                        osc.connect(gain); gain.connect(filter);
+                        osc.start(now); osc.stop(now + 0.36);
+                    });
+                }
+                bgmStep++;
+            } catch (e) {}
+        }
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                return audioCtx.resume().then(() => { startBgmLoop(); }).catch(() => {});
+            }
+            startBgmLoop();
+            return Promise.resolve();
+        }
+        function playTone(freq, dur = 0.09, type = 'sine', vol = 0.08) {
+            if (!state.soundOn) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const overtone = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type; overtone.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                overtone.frequency.setValueAtTime(freq * 2, now);
+                const ovGain = audioCtx.createGain();
+                ovGain.gain.setValueAtTime(0.22, now);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                osc.connect(gain); overtone.connect(ovGain); ovGain.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now); overtone.start(now);
+                osc.stop(now + dur + 0.02); overtone.stop(now + dur + 0.02);
+            } catch (e) {}
+        }
+        function playPopSound() {
+            if (!state.soundOn) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const scale = [587.33, 659.25, 783.99, 880.0, 1046.5];
+                const f = scale[Math.floor(Math.random() * scale.length)];
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, now);
+                osc.frequency.setValueAtTime(f * 1.25, now + 0.035);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.075, now + 0.008);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(now); osc.stop(now + 0.12);
+            } catch (e) {}
+        }
+        function playEmptyWinerySound() {
+            if (!state.soundOn) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            try {
+                const notes = [659.25, 783.99, 1046.5, 1318.51];
+                const t0 = audioCtx.currentTime;
+                notes.forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, t0 + i * 0.06);
+                    gain.gain.setValueAtTime(0.001, t0 + i * 0.06);
+                    gain.gain.linearRampToValueAtTime(0.075, t0 + i * 0.06 + 0.008);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.06 + 0.24);
+                    osc.connect(gain); gain.connect(audioCtx.destination);
+                    osc.start(t0 + i * 0.06); osc.stop(t0 + i * 0.06 + 0.26);
+                });
+            } catch (e) {}
+        }
+        function playBuySound() {
+            if (!state.soundOn) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            try {
+                const t0 = audioCtx.currentTime;
+                const coin1 = audioCtx.createOscillator();
+                const gain1 = audioCtx.createGain();
+                coin1.type = 'sine'; coin1.frequency.setValueAtTime(1318.51, t0);
+                gain1.gain.setValueAtTime(0.001, t0);
+                gain1.gain.linearRampToValueAtTime(0.085, t0 + 0.005);
+                gain1.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+                coin1.connect(gain1); gain1.connect(audioCtx.destination);
+                coin1.start(t0); coin1.stop(t0 + 0.24);
+
+                const coin2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                coin2.type = 'sine'; coin2.frequency.setValueAtTime(1760.0, t0 + 0.075);
+                gain2.gain.setValueAtTime(0.001, t0 + 0.075);
+                gain2.gain.linearRampToValueAtTime(0.09, t0 + 0.08);
+                gain2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+                coin2.connect(gain2); gain2.connect(audioCtx.destination);
+                coin2.start(t0 + 0.075); coin2.stop(t0 + 0.38);
+            } catch (e) {}
+        }
+        function playOakBarrelSound() {
+            if (!state.soundOn) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            try {
+                const t0 = audioCtx.currentTime;
+                const pop = audioCtx.createOscillator();
+                const popGain = audioCtx.createGain();
+                pop.type = 'sine';
+                pop.frequency.setValueAtTime(280, t0);
+                pop.frequency.exponentialRampToValueAtTime(520, t0 + 0.06);
+                popGain.gain.setValueAtTime(0.001, t0);
+                popGain.gain.linearRampToValueAtTime(0.11, t0 + 0.006);
+                popGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.09);
+                pop.connect(popGain); popGain.connect(audioCtx.destination);
+                pop.start(t0); pop.stop(t0 + 0.1);
+
+                const notes = [659.25, 783.99, 1046.5];
+                notes.forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, t0 + 0.06 + i * 0.05);
+                    gain.gain.setValueAtTime(0.001, t0 + 0.06 + i * 0.05);
+                    gain.gain.linearRampToValueAtTime(0.085, t0 + 0.06 + i * 0.05 + 0.008);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06 + i * 0.05 + 0.18);
+                    osc.connect(gain); gain.connect(audioCtx.destination);
+                    osc.start(t0 + 0.06 + i * 0.05); osc.stop(t0 + 0.06 + i * 0.05 + 0.2);
+                });
+            } catch (e) {}
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            el.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('opacity-0'), 1800);
+        }
+
+        function formatSec(sec) {
+            const s = Math.max(0, Math.ceil(sec));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return m > 0 ? `${m}:${String(r).padStart(2, '0')}` : `${r}초`;
+        }
+
+        function getNeedXp(lv) {
+            return lv < 3 ? lv * 90 : lv * lv * 60 + 60;
+        }
+
+        function addXp(amount) {
+            state.xp += amount;
+            let need = getNeedXp(state.level);
+            while (state.xp >= need) {
+                state.xp -= need;
+                state.level++;
+                need = getNeedXp(state.level);
+                playTone(880, 0.16, 'triangle', 0.09);
+                const unlockMsg = state.level === 3 ? ' · 로제 포도 해금!'
+                    : state.level === 4 ? ' · 레드 포도 해금!'
+                    : state.level === 5 ? ' · 골드 포도 해금!'
+                    : state.level === 9 ? ' · 프리미엄 양조장 해금!' : '';
+                showToast(`⭐ 레벨 업! Lv.${state.level}${unlockMsg}`);
+            }
+        }
+
+        const keys = {};
+        window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; ensureAudio(); });
+        window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+        let pointerActive = false;
+        let pointerStart = { x: 0, y: 0 };
+        let pointerCur = { x: 0, y: 0 };
+        let pointerMoved = false;
+        let moveTarget = null;
+        let cameraZoom = 0.72;
+        let camX = player.x - window.innerWidth / (2 * cameraZoom);
+        let camY = player.y - window.innerHeight / (2 * cameraZoom);
+        const MIN_ZOOM = 0.55;
+        const MAX_ZOOM = 2.2;
+        const activePointers = new Map();
+        let lastPinchDist = null;
+
+        canvas.addEventListener('pointerdown', e => {
+            ensureAudio();
+            activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (activePointers.size === 1) {
+                pointerActive = true;
+                pointerMoved = false;
+                pointerStart = { x: e.clientX, y: e.clientY };
+                pointerCur = { x: e.clientX, y: e.clientY };
+                lastPinchDist = null;
+
+                const wx = e.clientX / cameraZoom + camX;
+                const wy = e.clientY / cameraZoom + camY;
+
+                const hitBrewery = Math.abs(wx - BREWERY.x) <= BREWERY.w / 2 + 12 && Math.abs(wy - BREWERY.y) <= BREWERY.h / 2 + 18;
+                if (hitBrewery) {
+                    pointerActive = false; moveTarget = null;
+                    playTone(620, 0.08, 'triangle', 0.07);
+                    renderOakBarrelModal();
+                    document.getElementById('oakBarrelModal').classList.remove('hidden');
+                    return;
+                }
+
+                const hitCellar = Math.abs(wx - CELLAR.x) <= CELLAR.w / 2 + 14 && Math.abs(wy - CELLAR.y) <= CELLAR.h / 2 + 18;
+                if (hitCellar) {
+                    pointerActive = false; moveTarget = null;
+                    playTone(720, 0.08, 'triangle', 0.07);
+                    renderCellarModal();
+                    document.getElementById('cellarModal').classList.remove('hidden');
+                    return;
+                }
+
+                moveTarget = {
+                    x: Math.max(TILE, Math.min(WORLD_W - TILE, wx)),
+                    y: Math.max(TILE * 1.2, Math.min(WORLD_H - TILE, wy)),
+                };
+            } else if (activePointers.size === 2) {
+                pointerActive = false; pointerMoved = true; moveTarget = null;
+                const pts = Array.from(activePointers.values());
+                lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            }
+        });
+        window.addEventListener('pointermove', e => {
+            if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (activePointers.size === 2) {
+                const pts = Array.from(activePointers.values());
+                const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                if (lastPinchDist && dist > 0) cameraZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cameraZoom * (dist / lastPinchDist)));
+                lastPinchDist = dist;
+                return;
+            }
+            if (!pointerActive) return;
+            pointerCur = { x: e.clientX, y: e.clientY };
+            moveTarget = {
+                x: Math.max(TILE, Math.min(WORLD_W - TILE, e.clientX / cameraZoom + camX)),
+                y: Math.max(TILE * 1.2, Math.min(WORLD_H - TILE, e.clientY / cameraZoom + camY)),
+            };
+        });
+        const onPointerEnd = e => {
+            activePointers.delete(e.pointerId);
+            if (activePointers.size < 2) lastPinchDist = null;
+            if (activePointers.size === 0) pointerActive = false;
+        };
+        window.addEventListener('pointerup', onPointerEnd);
+        window.addEventListener('pointercancel', onPointerEnd);
+
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.1 : 0.9;
+            cameraZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cameraZoom * factor));
+        }, { passive: false });
+
+        document.getElementById('btnSound').onclick = () => {
+            state.soundOn = !state.soundOn;
+            document.getElementById('btnSound').textContent = state.soundOn ? '🔊' : '🔇';
+        };
+        document.getElementById('btnBgm').onclick = () => {
+            ensureAudio();
+            state.bgmOn = !state.bgmOn;
+            document.getElementById('btnBgm').textContent = state.bgmOn ? '🎵' : '🔕';
+            showToast(state.bgmOn ? '🎵 BGM을 켰어요.' : '🔕 BGM을 껐어요.');
+        };
+        document.getElementById('btnSave').onclick = () => saveGame(true);
+        document.getElementById('btnMap').onclick = () => {
+            document.getElementById('mapModal').classList.remove('hidden');
+            drawMap();
+        };
+        document.getElementById('closeMap').onclick = () => {
+            document.getElementById('mapModal').classList.add('hidden');
+        };
+        mapCanvas.style.cursor = 'pointer';
+        mapCanvas.addEventListener('click', (e) => {
+            const rect = mapCanvas.getBoundingClientRect();
+            const mx = (e.clientX - rect.left) / rect.width;
+            const my = (e.clientY - rect.top) / rect.height;
+            const tx = Math.max(TILE, Math.min(WORLD_W - TILE, mx * WORLD_W));
+            const ty = Math.max(TILE * 1.2, Math.min(WORLD_H - TILE, my * WORLD_H));
+            if (isInLake(tx, ty) && !isOnIsland(tx, ty) && state.seasonIdx !== 3) {
+                player.x = tx; player.y = ty; player.inBoat = true;
+                showToast('🛶 지도를 통해 호수 위 배로 이동했어요!');
+            } else {
+                player.x = tx; player.y = ty; player.inBoat = false;
+                showToast('🗺️ 선택한 위치로 이동했어요!');
+            }
+            moveTarget = null;
+            playTone(620, 0.1, 'triangle', 0.08);
+            document.getElementById('mapModal').classList.add('hidden');
+        });
+        document.getElementById('closeIslandBuff').onclick = () => document.getElementById('islandBuffModal').classList.add('hidden');
+        document.getElementById('btnIslandBuff').onclick = () => { if (state.islandBuffPending) openIslandBuffModal(); };
+        document.getElementById('closeOakBarrel').onclick = () => document.getElementById('oakBarrelModal').classList.add('hidden');
+
+        let activeStatType = 'season';
+        function ensureOakBarrelSlots() {
+            const count = Math.max(1, Math.min(5, Number(state.oakBarrels) || 1));
+            state.oakBarrels = count;
+            if (!Array.isArray(state.oakBarrelSlots)) state.oakBarrelSlots = [];
+            const fallback = GRAPE_TYPES[state.oakTarget] ? state.oakTarget : 'green';
+            while (state.oakBarrelSlots.length < count) state.oakBarrelSlots.push(fallback);
+            if (state.oakBarrelSlots.length > count) state.oakBarrelSlots.length = count;
+            for (let i = 0; i < count; i++) {
+                if (!GRAPE_TYPES[state.oakBarrelSlots[i]]) state.oakBarrelSlots[i] = fallback;
+            }
+        }
+        ensureOakBarrelSlots();
+
+        function setOakSlotType(slotIdx, targetKey) {
+            ensureOakBarrelSlots();
+            if (slotIdx < 0 || slotIdx >= state.oakBarrelSlots.length || !GRAPE_TYPES[targetKey]) return;
+            state.oakBarrelSlots[slotIdx] = targetKey;
+            state.oakTarget = targetKey;
+            playTone(620, 0.08, 'triangle', 0.07);
+            renderOakBarrelModal();
+        }
+
+        function startOakBrew(targetKey, requestedCount = null, slotIdx = null) {
+            ensureOakBarrelSlots();
+            if (state.brewingQueue.length > 0) {
+                const q = state.brewingQueue[0];
+                const qInfo = GRAPE_TYPES[q.type] || GRAPE_TYPES.green;
+                showToast(`⏳ ${qInfo.name} 와인 숙성이 끝난 뒤에 새로 시작할 수 있어요! (${formatSec(q.remaining)} 남음)`);
+                return;
+            }
+            const gInfo = GRAPE_TYPES[targetKey] || GRAPE_TYPES.green;
+            const have = state.storedByType[targetKey] || 0;
+            const isPremMode = !!(state.goldBreweryUnlocked && state.goldBreweryActive);
+            const needGrapePer = isPremMode ? 30 : 10;
+            const needGoldPer = isPremMode ? 100 : 0;
+            const honeyByType = { green: 5, rose: 8, red: 12, gold: 15 };
+            const needHoneyPer = isPremMode ? (honeyByType[targetKey] || 5) : 0;
+            if (have < needGrapePer) return showToast(`🛢️ ${gInfo.name} 보관 포도가 부족해요! (${have} / ${needGrapePer})`);
+            if (isPremMode && state.gold < needGoldPer) return showToast(`🛢️ 프리미엄 양조 비용이 부족해요! (${needGoldPer}G 필요)`);
+            if (isPremMode && (state.honey || 0) < needHoneyPer) return showToast(`🍯 프리미엄 양조에 필요한 꿀단지가 부족해요! (${needHoneyPer}개 필요)`);
+            const capCount = requestedCount ? Math.min(state.oakBarrels, requestedCount) : state.oakBarrels;
+            const maxBrew = Math.min(capCount, Math.floor(have / needGrapePer), isPremMode ? Math.floor(state.gold / needGoldPer) : capCount, isPremMode ? Math.floor((state.honey || 0) / needHoneyPer) : capCount);
+            if (maxBrew <= 0) return;
+            state.oakTarget = targetKey;
+            state.storedByType[targetKey] -= maxBrew * needGrapePer;
+            state.grapesStored = Math.max(0, state.grapesStored - maxBrew * needGrapePer);
+            if (isPremMode) {
+                state.gold -= maxBrew * needGoldPer;
+                state.honey = Math.max(0, (state.honey || 0) - maxBrew * needHoneyPer);
+            }
+            const finalDur = (BREW_TIMES[targetKey] || 45) * (isPremMode ? 2 : 1);
+            state.brewingQueue.push({ type: targetKey, count: maxBrew, remaining: finalDur, premium: isPremMode, slot: slotIdx !== null ? slotIdx + 1 : null });
+            playOakBarrelSound();
+            showToast(`🛢️ ${slotIdx !== null ? `오크통 #${slotIdx + 1} · ` : ''}${isPremMode ? '★ 프리미엄 ' : ''}${gInfo.name} 와인 ${maxBrew}병 숙성 시작! (${formatSec(finalDur)})`);
+            renderOakBarrelModal();
+        }
+
+        function renderOakBarrelModal() {
+            const body = document.getElementById('oakBarrelBody');
+            if (!body) return;
+            ensureOakBarrelSlots();
+            const isPremMode = !!(state.goldBreweryUnlocked && state.goldBreweryActive);
+            const needGrapePer = isPremMode ? 30 : 10;
+            const needGoldPer = isPremMode ? 100 : 0;
+            const honeyByType = { green: 5, rose: 8, red: 12, gold: 15 };
+            const isBrewing = state.brewingQueue.length > 0;
+            body.innerHTML = `
+                <div class="rounded-2xl p-3 bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-950">
+                    <div><b>오크통:</b> ${state.oakBarrels} / 5개</div>
+                    <div><b>보유:</b> 🪙${state.gold}G${isPremMode ? ` · 🍯${state.honey || 0}` : ''}</div>
+                </div>
+            `;
+            const slotKeys = ['green', 'rose', 'red', 'gold'];
+            state.oakBarrelSlots.forEach((slotType, idx) => {
+                const gInfo = GRAPE_TYPES[slotType] || GRAPE_TYPES.green;
+                const have = state.storedByType[slotType] || 0;
+                const dur = BREW_TIMES[slotType] || 45;
+                const needHoneySlot = honeyByType[slotType] || 5;
+                const canBrew = !isBrewing && have >= needGrapePer && (!isPremMode || (state.gold >= needGoldPer && (state.honey || 0) >= needHoneySlot));
+                const slotCard = document.createElement('div');
+                slotCard.className = 'rounded-2xl p-3 bg-white border border-amber-200 space-y-2';
+                slotCard.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-sm sm:text-base font-bold text-stone-800 flex items-center gap-1.5">
+                            <span>🛢️ 오크통 #${idx + 1}</span>${getGrapeIconSvg(slotType, 18)}<span class="text-amber-900">${gInfo.name}</span>
+                        </div>
+                        <button class="brew-slot-btn game-btn rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold ${canBrew ? 'bg-amber-300 text-amber-950' : 'bg-stone-200 text-stone-500 cursor-not-allowed'}" ${canBrew ? '' : 'disabled'}>
+                            ${isBrewing ? '숙성 중...' : canBrew ? `1병 숙성 (${formatSec(dur)})` : '재료 부족'}
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1"></div>
+                    <div class="text-[11px] text-stone-500">보관 ${gInfo.name}: <b>${have}</b>송이 (${isPremMode ? `병당 ${needGrapePer}송이 · ${needGoldPer}G + 🍯${needHoneySlot}` : `병당 ${needGrapePer}송이 필요`})</div>
+                `;
+                const picker = slotCard.querySelector('.grid');
+                slotKeys.forEach(k => {
+                    const info = GRAPE_TYPES[k];
+                    const chip = document.createElement('button');
+                    chip.className = `rounded-lg px-1.5 py-1 text-xs border flex items-center justify-center gap-1 ${slotType === k ? 'bg-amber-200 border-amber-500 text-amber-950 font-bold' : 'bg-stone-50 border-stone-200 text-stone-700'}`;
+                    chip.innerHTML = `${getGrapeIconSvg(k, 14)}<span>${info.name}</span>`;
+                    chip.onclick = () => setOakSlotType(idx, k);
+                    picker.appendChild(chip);
+                });
+                if (canBrew) slotCard.querySelector('.brew-slot-btn').onclick = () => startOakBrew(slotType, 1, idx);
+                body.appendChild(slotCard);
+            });
+
+            const premSpecs = [
+                { key: 'green', label: '청포도 와인', grapeNeed: 30, goldNeed: 100, honeyNeed: 5,  bg: 'bg-lime-50/90',  btn: 'bg-lime-200 text-lime-950' },
+                { key: 'rose',  label: '로제 와인',   grapeNeed: 30, goldNeed: 140, honeyNeed: 8,  bg: 'bg-rose-50/90',  btn: 'bg-rose-200 text-rose-950' },
+                { key: 'red',   label: '레드 와인',   grapeNeed: 30, goldNeed: 200, honeyNeed: 12, bg: 'bg-red-50/90',   btn: 'bg-red-200 text-red-950' },
+                { key: 'gold',  label: '골드 와인',   grapeNeed: 30, goldNeed: 300, honeyNeed: 15, bg: 'bg-amber-50/90', btn: 'bg-amber-200 text-amber-950' },
+            ];
+            const premSection = document.createElement('div');
+            premSection.className = 'rounded-2xl p-3 bg-amber-50/90 border-2 border-amber-300 space-y-2';
+            premSection.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-sm sm:text-base font-bold text-amber-950">👑 프리미엄 양조장</div>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full ${state.goldBreweryUnlocked ? 'bg-amber-300 text-amber-950 font-bold' : 'bg-stone-200 text-stone-600'}">${state.goldBreweryUnlocked ? '해금됨' : 'Lv.9 해금'}</span>
+                </div>
+                <div class="prem-wine-list space-y-1.5"></div>
+            `;
+            const premList = premSection.querySelector('.prem-wine-list');
+            premSpecs.forEach(w => {
+                const haveGrape = state.storedByType[w.key] || 0;
+                const haveHoney = state.honey || 0;
+                const dur = (BREW_TIMES[w.key] || 45) * 2;
+                const canPremBrew = !!(state.goldBreweryUnlocked && !isBrewing && haveGrape >= w.grapeNeed && state.gold >= w.goldNeed && haveHoney >= w.honeyNeed);
+                const row = document.createElement('div');
+                row.className = `rounded-xl p-2.5 border border-stone-200/80 flex items-center justify-between gap-2 ${w.bg}`;
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-stone-800">${getGrapeIconSvg(w.key, 16)}<span>★ ${w.label}</span></div>
+                        <div class="text-[11px] text-stone-600">포도 ${haveGrape}/${w.grapeNeed} · ${w.goldNeed}G · 🍯${haveHoney}/${w.honeyNeed} · ${formatSec(dur)} 필요</div>
+                    </div>
+                    <button class="prem-brew-btn game-btn shrink-0 rounded-xl px-2.5 py-1.5 text-xs font-bold ${canPremBrew ? w.btn : 'bg-stone-200 text-stone-500 cursor-not-allowed'}" ${canPremBrew ? '' : 'disabled'}>
+                        ${!state.goldBreweryUnlocked ? '🔒 잠김' : isBrewing ? '숙성 중' : haveGrape < w.grapeNeed ? '포도 부족' : state.gold < w.goldNeed ? '골드 부족' : haveHoney < w.honeyNeed ? '🍯 부족' : '★ 양조'}
+                    </button>
+                `;
+                if (canPremBrew) {
+                    row.querySelector('.prem-brew-btn').onclick = () => {
+                        state.storedByType[w.key] -= w.grapeNeed;
+                        state.grapesStored = Math.max(0, state.grapesStored - w.grapeNeed);
+                        state.gold -= w.goldNeed;
+                        state.honey = Math.max(0, (state.honey || 0) - w.honeyNeed);
+                        state.oakTarget = w.key;
+                        state.brewingQueue.push({ type: w.key, count: 1, remaining: dur, premium: true });
+                        playOakBarrelSound();
+                        showToast(`👑 ★ ${w.label} 프리미엄 양조 시작! (${formatSec(dur)} · 🍯-${w.honeyNeed})`);
+                        renderOakBarrelModal();
+                    };
+                }
+                premList.appendChild(row);
+            });
+            body.appendChild(premSection);
+
+            if (state.brewingQueue.length > 0) {
+                const qBox = document.createElement('div');
+                qBox.className = 'rounded-2xl p-3 bg-stone-100 border border-stone-200 space-y-1';
+                qBox.innerHTML = `<div class="text-xs font-bold text-stone-700">⏳ 현재 숙성 중</div>` + state.brewingQueue.map(q => {
+                    const g = GRAPE_TYPES[q.type] || GRAPE_TYPES.green;
+                    return `<div class="flex items-center justify-between text-xs text-stone-700"><span>${q.slot ? `#${q.slot} ` : ''}${q.premium ? '★ ' : ''}${g.name} 와인 ×${q.count}</span><span class="font-bold text-amber-800">${formatSec(q.remaining)}</span></div>`;
+                }).join('');
+                body.appendChild(qBox);
+            }
+        }
+
+        document.getElementById('btnOakBarrel').onclick = () => {
+            ensureAudio(); playTone(620, 0.08, 'triangle', 0.07);
+            renderOakBarrelModal();
+            document.getElementById('oakBarrelModal').classList.remove('hidden');
+        };
+
+        function renderCellarModal() {
+            const body = document.getElementById('cellarBody');
+            if (!body) return;
+            const isAutumn = state.seasonIdx === 2;
+            const wineSpecs = [
+                { key: 'green', label: '청포도 와인', sell: 200, bg: 'bg-lime-50/90',  btn: 'bg-lime-200 text-lime-950' },
+                { key: 'rose',  label: '로제 와인',   sell: 300, bg: 'bg-rose-50/90',  btn: 'bg-rose-200 text-rose-950' },
+                { key: 'red',   label: '레드 와인',   sell: 400, bg: 'bg-red-50/90',   btn: 'bg-red-200 text-red-950' },
+                { key: 'gold',  label: '골드 와인',   sell: 600, bg: 'bg-amber-50/90', btn: 'bg-amber-200 text-amber-950' },
+            ];
+            body.innerHTML = '';
+            wineSpecs.forEach(w => {
+                const normalCount = state.wineByType[w.key] || 0;
+                const premCount = state.premiumWineByType[w.key] || 0;
+                const awards = state.awardsByType[w.key] || 0;
+                const premSell = Math.round(w.sell * 2);
+                const entryFee = 300;
+                const prizeGold = w.sell * 3;
+                const hasFert = !!state.fertilizer[w.key];
+                const lvBonus = state.level >= 6 ? (state.level - 5) * 5 : 0;
+                const winChance = Math.min(95, 30 + (hasFert ? 20 : 0) + lvBonus);
+                const canSellNormal = normalCount > 0;
+                const canSellPrem = premCount > 0;
+                const canEnter = state.goldBreweryUnlocked && isAutumn && premCount > 0 && state.gold >= entryFee;
+                const card = document.createElement('div');
+                card.className = `rounded-2xl p-3 border border-stone-200 space-y-2.5 ${w.bg}`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 font-bold text-stone-800 text-sm sm:text-base">${getGrapeIconSvg(w.key, 18)}<span>${w.label}</span></div>
+                        <div class="text-xs text-stone-700 flex items-center gap-1.5">
+                            <span class="rounded-md bg-white/80 border border-stone-200 px-1.5 py-0.5 text-stone-700">일반 <b>${normalCount}</b>병</span>
+                            <span class="rounded-md bg-amber-100/90 border border-amber-300 px-1.5 py-0.5 text-amber-950">★프리미엄 <b>${premCount}</b>병</span>
+                            <span class="text-stone-600">수상 <b>${awards}</b>/3</span>
+                        </div>
+                    </div>
+                    <div class="rounded-xl bg-white/75 border border-stone-200/90 p-2 space-y-1.5">
+                        <div class="flex items-center justify-between text-xs"><span class="font-bold text-stone-800">💰 판매 메뉴</span><span class="text-[11px] text-stone-600">일반 +${w.sell}G · ★프리미엄 +${premSell}G</span></div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button class="cellar-sell-normal game-btn rounded-xl px-2.5 py-1.5 text-xs font-bold ${canSellNormal ? w.btn : 'bg-stone-200 text-stone-500 cursor-not-allowed'}" ${canSellNormal ? '' : 'disabled'}>일반 1병 (+${w.sell}G)</button>
+                            <button class="cellar-sell-prem game-btn rounded-xl px-2.5 py-1.5 text-xs font-bold ${canSellPrem ? 'bg-amber-200 text-amber-950' : 'bg-stone-200 text-stone-500 cursor-not-allowed'}" ${canSellPrem ? '' : 'disabled'}>★프리미엄 1병 (+${premSell}G)</button>
+                        </div>
+                    </div>
+                    <div class="rounded-xl bg-amber-50/80 border border-amber-200/90 p-2 flex items-center justify-between gap-2">
+                        <div class="text-xs text-stone-700"><div class="font-bold text-amber-950">🏆 출품 메뉴 · ★프리미엄</div><div class="text-[11px] text-stone-600">참가비 ${entryFee}G · 수상 시 +${prizeGold}G</div></div>
+                        ${state.goldBreweryUnlocked ? `<button class="cellar-enter game-btn shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${canEnter ? 'bg-amber-300 text-amber-950' : 'bg-stone-200 text-stone-500 cursor-not-allowed'}" ${canEnter ? '' : 'disabled'}>${!isAutumn ? '🍂 가을 출품 가능' : premCount <= 0 ? '★와인 부족' : state.gold < entryFee ? '골드 부족' : '★프리미엄 출품'}</button>` : `<span class="shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] bg-stone-200/80 text-stone-500">가을 · ★전용</span>`}
+                    </div>
+                `;
+                if (canSellNormal) card.querySelector('.cellar-sell-normal').onclick = () => {
+                    state.wineByType[w.key]--; state.wine = Math.max(0, state.wine - 1); state.gold += w.sell; addXp(8);
+                    playTone(780, 0.14, 'triangle', 0.08); showToast(`🍾 일반 ${w.label} 1병 판매! (+${w.sell}G)`); renderCellarModal();
+                };
+                if (canSellPrem) card.querySelector('.cellar-sell-prem').onclick = () => {
+                    state.premiumWineByType[w.key]--; state.wine = Math.max(0, state.wine - 1); state.gold += premSell; addXp(14);
+                    playTone(880, 0.16, 'triangle', 0.09); showToast(`🍾 ★프리미엄 ${w.label} 1병 판매! (+${premSell}G)`); renderCellarModal();
+                };
+                if (canEnter) card.querySelector('.cellar-enter').onclick = () => {
+                    state.gold -= entryFee; state.premiumWineByType[w.key]--; state.wine = Math.max(0, state.wine - 1);
+                    if (Math.random() * 100 < winChance) {
+                        state.gold += prizeGold; state.awardsByType[w.key] = (state.awardsByType[w.key] || 0) + 1; addXp(25);
+                        playTone(1040, 0.22, 'triangle', 0.1);
+                        const allCleared = ['green', 'rose', 'red', 'gold'].every(k => (state.awardsByType[k] || 0) >= 3);
+                        if (allCleared && !state.gameCleared) { state.gameCleared = true; saveGame(false); showToast(`🎉 전 품목 3회 수상 달성! 게임 클리어!! (+${prizeGold}G)`); }
+                        else showToast(`🏆 ★ ${w.label} 수상! (+${prizeGold}G · ${state.awardsByType[w.key]}/3회)`);
+                    } else {
+                        state.gold += w.sell; addXp(10); playTone(420, 0.18, 'sine', 0.08); showToast(`😢 낙선... 참가상 (+${w.sell}G)`);
+                    }
+                    renderCellarModal();
+                };
+                body.appendChild(card);
+            });
+        }
+
+        document.getElementById('closeCellar').onclick = () => document.getElementById('cellarModal').classList.add('hidden');
+        document.getElementById('closeStats').onclick = () => document.getElementById('statsModal').classList.add('hidden');
+        document.querySelectorAll('.hud-stat-btn').forEach(btn => {
+            btn.onclick = () => { activeStatType = btn.dataset.stat || 'season'; renderStats(activeStatType); document.getElementById('statsModal').classList.remove('hidden'); };
+        });
+        document.getElementById('btnShop').onclick = () => { document.getElementById('shopModal').classList.remove('hidden'); renderShop(); };
+        document.getElementById('closeShop').onclick = () => document.getElementById('shopModal').classList.add('hidden');
+        document.querySelectorAll('.shop-tab').forEach(btn => { btn.onclick = () => { state.shopTab = Number(btn.dataset.tab); renderShop(); }; });
+
+        document.getElementById('btnFish').onclick = () => {
+            if (state.fishCooldown > 0) return;
+            const inLake = isInLake(player.x, player.y);
+            const canFishNow = state.seasonIdx === 3 ? inLake : (player.inBoat && inLake);
+            if (!canFishNow) return;
+            state.fishCooldown = 10.0;
+            if (Math.random() >= 0.6) {
+                playTone(360, 0.16, 'sine', 0.07);
+                showToast('🎣 아쉽게도 물고기를 놓쳤어요! (10초 후 재도전)');
+                return;
+            }
+            state.fishSuccessCount = (state.fishSuccessCount || 0) + 1;
+            if (state.fishSuccessCount >= 3) {
+                state.fishSuccessCount = 0; state.fishSpeedTimer = 10;
+                const gain = state.seasonIdx === 3 ? (15 + Math.floor(Math.random() * 25)) * 2 : (5 + Math.floor(Math.random() * 15));
+                state.gold += gain; addXp(4); playTone(720, 0.16, 'triangle', 0.09);
+                showToast(state.seasonIdx === 3 ? `🎣 얼음 낚시 3회 성공! 골드 2배! (+${gain}G · 10초간 이동 2배!)` : `🎣 낚시 3회 성공! (+${gain}G · 10초간 이동 2배!)`);
+            } else {
+                playTone(620, 0.12, 'triangle', 0.07);
+                showToast(`🎣 낚시 성공! (${state.fishSuccessCount}/3회 · 3회 성공 시 보상 지급)`);
+            }
+        };
+
+        document.getElementById('btnBoat').onclick = () => {
+            if (state.seasonIdx === 3) return;
+            player.inBoat = !player.inBoat;
+            if (player.inBoat) {
+                if (isOnIsland(player.x, player.y)) {
+                    const ang = Math.atan2(player.y - ISLAND.y, player.x - ISLAND.x);
+                    player.x = ISLAND.x + Math.cos(ang) * (ISLAND.rx + 24);
+                    player.y = ISLAND.y + Math.sin(ang) * (ISLAND.ry + 24);
+                    showToast('🛶 섬에서 배를 탔어요!');
+                } else {
+                    const d0 = Math.hypot(player.x - DOCKS[0].x, player.y - DOCKS[0].y);
+                    const d1 = Math.hypot(player.x - DOCKS[1].x, player.y - DOCKS[1].y);
+                    const dock = d0 <= d1 ? DOCKS[0] : DOCKS[1];
+                    player.x = dock.x + (dock.side === 'right' ? -40 : 0);
+                    player.y = dock.y + (dock.side === 'top' ? 40 : 0);
+                    showToast('🛶 배에 탔어요! 호수를 둘러보세요.');
+                }
+            } else {
+                const distIsland = Math.hypot((player.x - ISLAND.x) / (ISLAND.rx + 36), (player.y - ISLAND.y) / (ISLAND.ry + 36));
+                if (distIsland <= 1) { player.x = ISLAND.x; player.y = ISLAND.y + 10; showToast('🏝️ 작은 섬에 내렸어요! 쉬어가세요.'); }
+                else {
+                    const d0 = Math.hypot(player.x - DOCKS[0].x, player.y - DOCKS[0].y);
+                    const d1 = Math.hypot(player.x - DOCKS[1].x, player.y - DOCKS[1].y);
+                    const dock = d0 <= d1 ? DOCKS[0] : DOCKS[1];
+                    player.x = dock.x + (dock.side === 'right' ? 28 : 0);
+                    player.y = dock.y + (dock.side === 'top' ? -28 : 0);
+                    showToast('⚓ 선착장에 내렸어요.');
+                }
+            }
+            playTone(460, 0.12, 'sine', 0.08);
+        };
+
+        document.getElementById('btnGust').onclick = () => {
+            if (!state.gustUnlocked || state.seasonIdx === 3 || state.gustCooldown > 0) return;
+            state.gustCooldown = state.gustUpgraded ? 6 : 9;
+            const radius = (state.gustUpgraded ? 4 : 3) * TILE;
+            const allowedGrapes = SEASON_GRAPES[state.seasonIdx] || [];
+            let count = 0;
+            for (const row of vines) {
+                for (const v of row) {
+                    if (!v.active || !v.hasGrape) continue;
+                    const gInfo = GRAPE_TYPES[v.type] || GRAPE_TYPES.green;
+                    if (state.level < gInfo.unlockLv || !allowedGrapes.includes(v.type)) continue;
+                    if (Math.hypot(v.x - player.x, v.y - player.y) <= radius && state.basket < state.basketCap) {
+                        v.hasGrape = false; v.stage = 0; state.basket++;
+                        state.storedByType[v.type] = (state.storedByType[v.type] || 0) + 1;
+                        addXp(2); spawnPop(v.x, v.y, gInfo.pop); count++;
+                    }
+                }
+            }
+            if (count > 0) player.harvestTimer = 0.35;
+            playTone(520, 0.2, 'sine', 0.09);
+            showToast(`💨 돌풍 수확! (+${count}송이)`);
+        };
+
+        document.getElementById('btnSellWine').onclick = () => {
+            if (state.wine <= 0) return;
+            const price = state.wine * 35;
+            state.gold += price; state.wine = 0; addXp(12);
+            playTone(660, 0.14, 'triangle', 0.09);
+            showToast(`🍾 와인 판매 완료! (+${price}G)`);
+        };
+
+        document.getElementById('btnEmptyWinery').onclick = () => {
+            if (state.basket <= 0) return showToast('🧺 비울 포도가 없어요.');
+            const isFullBasket = state.basket >= state.basketCap;
+            state.grapesStored += state.basket;
+            const fullReward = Math.round((10 + (Math.max(1, state.basketLv || 1) - 1) * 20) * 2 * 1.5);
+            const gain = isFullBasket ? fullReward : 0;
+            state.gold += gain;
+            const inv = `청포도 ${state.storedByType.green || 0} · 로제 ${state.storedByType.rose || 0} · 레드 ${state.storedByType.red || 0} · 골드 ${state.storedByType.gold || 0}`;
+            showToast(isFullBasket ? `🍾 꽉 찬 바구니(${state.basket}/${state.basketCap}) 비움! (+${gain}G) · 재고: ${inv}` : `🍾 ${state.basket}/${state.basketCap}송이 비움 (꽉 채우면 +${fullReward}G) · 재고: ${inv}`);
+            state.basket = 0;
+            playEmptyWinerySound();
+        };
+
+        document.getElementById('btnGoHome').onclick = () => {
+            player.inBoat = false; player.x = HOUSE.x; player.y = HOUSE.y + 52;
+            playTone(540, 0.1, 'sine', 0.08);
+            showToast('🏠 집 앞으로 돌아왔어요!');
+        };
+
+        function renderShop() {
+            document.querySelectorAll('.shop-tab').forEach(btn => {
+                const active = Number(btn.dataset.tab) === state.shopTab;
+                btn.className = `shop-tab flex-1 py-2 rounded-t-2xl text-sm sm:text-base transition ${active ? 'bg-stone-50 text-purple-900 font-bold border-t-2 border-x-2 border-purple-200' : 'bg-stone-200/70 text-stone-600'}`;
+            });
+            const body = document.getElementById('shopBody');
+            body.innerHTML = '';
+            const addCard = (title, desc, cost, btnText, bgClass, btnClass, onBuy) => {
+                const div = document.createElement('div');
+                div.className = `rounded-2xl p-3.5 flex items-center justify-between gap-2 border border-stone-200/80 ${bgClass}`;
+                div.innerHTML = `<div><div class="text-stone-800 text-lg">${title}</div><div class="text-stone-600 text-xs sm:text-sm">${desc}</div></div><button class="game-btn shrink-0 rounded-xl px-3.5 py-2 text-sm sm:text-base ${btnClass} ${btnText === '완료' ? 'opacity-60 cursor-not-allowed' : ''}" ${btnText === '완료' ? 'disabled' : ''}>${btnText || (cost > 0 ? cost + 'G' : '완료')}</button>`;
+                if (btnText !== '완료') div.querySelector('button').onclick = onBuy;
+                body.appendChild(div);
+            };
+            if (state.shopTab === 1) {
+                if (state.speedLv >= 3) addCard('👟 편한 장화 (3/3)', '이동 속도 최고 레벨!', 0, '완료', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
+                else {
+                    const cost = state.speedLv * 55;
+                    addCard(`👟 편한 장화 (${state.speedLv}/3)`, '이동 속도가 빨라져요', cost, '', 'bg-sky-50/90', 'bg-sky-200 text-sky-950', () => {
+                        if (state.gold < cost) return showToast('골드가 부족해요.');
+                        state.gold -= cost; state.speedLv++; playBuySound(); showToast(`👟 장화 업그레이드! (${state.speedLv}/3)`); renderShop();
+                    });
+                }
+                if (state.basketLv >= 6) addCard('🧺 큰 바구니 (6/6)', `담는 용량 ${state.basketCap} · 최고 레벨!`, 0, '완료', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
+                else {
+                    const basketSpecs = [
+                        { cap: 45, gold: 70, grapeKey: 'green', grapeNeed: 15 },
+                        { cap: 80, gold: 140, grapeKey: 'rose', grapeNeed: 20 },
+                        { cap: 130, gold: 240, grapeKey: 'red', grapeNeed: 25 },
+                        { cap: 200, gold: 380, grapeKey: 'red', grapeNeed: 40 },
+                        { cap: 300, gold: 560, grapeKey: 'gold', grapeNeed: 50 },
+                    ];
+                    const next = basketSpecs[state.basketLv - 1];
+                    const gInfo = GRAPE_TYPES[next.grapeKey];
+                    const haveGrape = state.storedByType[next.grapeKey] || 0;
+                    addCard(`🧺 큰 바구니 (${state.basketLv}/6)`, `용량 ${state.basketCap}→${next.cap} · 필요: ${next.gold}G + ${gInfo.name} ${haveGrape}/${next.grapeNeed}`, next.gold, '', 'bg-lime-50/90', 'bg-lime-200 text-lime-950', () => {
+                        if (state.gold < next.gold) return showToast('골드가 부족해요.');
+                        if (haveGrape < next.grapeNeed) return showToast(`${gInfo.name} 포도가 부족해요! (${haveGrape}/${next.grapeNeed})`);
+                        state.gold -= next.gold; state.storedByType[next.grapeKey] -= next.grapeNeed; state.basketLv++; state.basketCap = next.cap;
+                        playBuySound(); showToast(`🧺 바구니가 커졌어요! (${state.basketLv}/6 · 용량 ${state.basketCap})`); renderShop();
+                    });
+                }
+                const toolSpecs = [
+                    { key: 'green', icon: getGrapeIconSvg('green', 20), weight: 1, baseGold: 50, baseGrape: 10, bg: 'bg-lime-50/90', btn: 'bg-lime-200 text-lime-950' },
+                    { key: 'rose',  icon: getGrapeIconSvg('rose', 20),  weight: 1.6, baseGold: 80, baseGrape: 12, bg: 'bg-rose-50/90', btn: 'bg-rose-200 text-rose-950' },
+                    { key: 'red',   icon: getGrapeIconSvg('red', 20),   weight: 2.3, baseGold: 110, baseGrape: 15, bg: 'bg-red-50/90', btn: 'bg-red-200 text-red-950' },
+                    { key: 'gold',  icon: getGrapeIconSvg('gold', 20),  weight: 3.2, baseGold: 150, baseGrape: 18, bg: 'bg-amber-50/90', btn: 'bg-amber-200 text-amber-950' },
+                ];
+                toolSpecs.forEach(t => {
+                    const info = GRAPE_TYPES[t.key];
+                    const lv = state.toolLv[t.key] || 1;
+                    const rangeText = lv === 1 ? '1×1' : lv === 2 ? '2×2' : '3×3';
+                    if (lv >= 3) return addCard(`${t.icon} ${info.name} 가위 (3/3)`, `수확 범위 ${rangeText} · 최고 레벨! (30초 지속 · 섬 휴식 시 재활성화)`, 0, '완료', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
+                    const nextLv = lv + 1;
+                    const needGold = Math.round(t.baseGold * nextLv * (0.7 + t.weight * 0.3));
+                    const needGrape = Math.round(t.baseGrape * nextLv * (t.weight * 0.5 + 0.5));
+                    const haveGrape = state.storedByType[t.key] || 0;
+                    const nextRange = nextLv === 2 ? '2×2' : '3×3';
+                    addCard(`${t.icon} ${info.name} 가위 (${lv}/3)`, `범위 ${rangeText}→${nextRange} (30초 지속 · 섬 휴식 시 재활성화) · 필요: ${needGold}G + ${info.name} ${haveGrape}/${needGrape}`, needGold, '', t.bg, t.btn, () => {
+                        if (state.gold < needGold) return showToast('골드가 부족해요.');
+                        if (haveGrape < needGrape) return showToast(`${info.name} 포도가 부족해요! (${haveGrape}/${needGrape})`);
+                        state.gold -= needGold; state.storedByType[t.key] -= needGrape; state.toolLv[t.key] = nextLv; state.areaBuffTimers[t.key] = 30;
+                        playBuySound(); showToast(`✂️ ${info.name} 가위 ${nextLv}/3 (${nextRange} · 30초 활성화)!`); renderShop();
+                    });
+                });
+            } else if (state.shopTab === 2) {
+                const haveRedWine = state.wineByType.red || 0;
+                const haveHoney = state.honey || 0;
+                if (!state.goldBreweryUnlocked) {
+                    const isLv9 = state.level >= 9;
+                    addCard('👑 프리미엄 양조장 업그레이드', isLv9 ? `일반↔프리미엄 전환 가능 · 필요: 990G + 레드 와인 ${haveRedWine}/30 + 꿀단지 ${haveHoney}/7` : `Lv.9에서 해금돼요! (현재 Lv.${state.level})`, isLv9 ? 990 : 0, isLv9 ? '업그레이드' : 'Lv.9 필요', isLv9 ? 'bg-amber-100/90' : 'bg-stone-100', isLv9 ? 'bg-amber-300 text-amber-950' : 'bg-stone-200 text-stone-500', () => {
+                        if (!isLv9) return showToast(`🔒 프리미엄 양조장은 Lv.9에서 열려요! (현재 Lv.${state.level})`);
+                        if (state.gold < 990) return showToast('골드가 부족해요! (990G 필요)');
+                        if (haveRedWine < 30) return showToast(`레드 와인이 부족해요! (${haveRedWine}/30병)`);
+                        if (haveHoney < 7) return showToast(`🍯 꿀단지가 부족해요! (${haveHoney}/7개)`);
+                        state.gold -= 990; state.wineByType.red -= 30; state.wine = Math.max(0, state.wine - 30); state.honey = Math.max(0, (state.honey || 0) - 7);
+                        state.goldBreweryUnlocked = true; state.goldBreweryActive = true; saveGame(false); playBuySound();
+                        showToast('👑 프리미엄 양조장 업그레이드 완료!'); renderShop();
+                    });
+                } else {
+                    const isPremOn = !!state.goldBreweryActive;
+                    addCard(`👑 양조장 모드: ${isPremOn ? '★ 프리미엄' : '일반'}`, '일반↔프리미엄 전환 가능', 0, isPremOn ? '일반으로 전환' : '프리미엄 전환', isPremOn ? 'bg-amber-100/90 border-amber-400' : 'bg-stone-100', isPremOn ? 'bg-amber-300 text-amber-950 font-bold' : 'bg-white text-stone-700 border border-stone-300', () => {
+                        state.goldBreweryActive = !state.goldBreweryActive; playTone(state.goldBreweryActive ? 880 : 520, 0.12, 'triangle', 0.08);
+                        showToast(state.goldBreweryActive ? '★ 프리미엄 양조장으로 전환했어요!' : '일반 양조장으로 전환했어요.'); renderShop();
+                    });
+                }
+                if (state.oakBarrels >= 5) addCard(`🛢️ 오크통 추가 (5/5)`, '최대 개수(5개)까지 확장했어요!', 0, '완료', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
+                else {
+                    const needLv = state.oakBarrels * 3;
+                    const canBuy = state.level >= needLv;
+                    addCard(`🛢️ 오크통 추가 (${state.oakBarrels}/5) · Lv.${needLv}`, `한 번에 양조하는 병 수 +1 · 500G`, canBuy ? 500 : 0, canBuy ? '500G' : `Lv.${needLv} 필요`, canBuy ? 'bg-amber-50/90' : 'bg-stone-100', canBuy ? 'bg-amber-300 text-amber-950' : 'bg-stone-200 text-stone-500', () => {
+                        if (!canBuy) return showToast(`🔒 오크통 추가는 Lv.${needLv}에서 열려요!`);
+                        if (state.gold < 500) return showToast('골드가 부족해요! (500G 필요)');
+                        state.gold -= 500; state.oakBarrels++; ensureOakBarrelSlots(); playOakBarrelSound();
+                        showToast(`🛢️ 오크통 추가 완료! (${state.oakBarrels}/5)`); renderShop();
+                    });
+                }
+                if (!state.gustUnlocked) {
+                    addCard('💨 돌풍 수확', '주변 6×6 영역의 포도를 한 번에 수확해요!', 500, '500G', 'bg-teal-50/90', 'bg-teal-200 text-teal-950', () => {
+                        if (state.gold < 500) return showToast('골드가 부족해요. (500G 필요)');
+                        state.gold -= 500; state.gustUnlocked = true; playBuySound(); showToast('💨 돌풍 수확(6×6) 해제!'); renderShop();
+                    });
+                } else if (!state.gustUpgraded) {
+                    addCard('💨 돌풍 강화', '범위가 8×8로 넓어지고 쿨타임이 줄어요!', 200, '', 'bg-teal-50/90', 'bg-teal-200 text-teal-950', () => {
+                        if (state.gold < 200) return showToast('골드가 부족해요.');
+                        state.gold -= 200; state.gustUpgraded = true; playBuySound(); showToast('💨 돌풍이 강해졌어요! (8×8)'); renderShop();
+                    });
+                }
+            } else {
+                addCard('🏠 테라코타 지붕', state.houseStyle === 0 ? '현재 적용 중' : '기본 지붕 색으로 변경', 0, state.houseStyle === 0 ? '완료' : '적용 (0G)', state.houseStyle === 0 ? 'bg-stone-100' : 'bg-orange-50/90', state.houseStyle === 0 ? 'bg-stone-200 text-stone-600' : 'bg-orange-200 text-orange-950', () => {
+                    state.houseStyle = 0; playBuySound(); showToast('집을 테라코타 지붕으로 바꿨어요!'); renderShop();
+                });
+                addCard('🌺 꽃 화분', `보유: ${state.flowerCount}개`, 100, '100G 구매', 'bg-rose-50/90', 'bg-rose-200 text-rose-950', () => {
+                    if (state.gold < 100) return showToast('골드가 부족해요.');
+                    state.gold -= 100; state.flowerCount++; state.houseDecor.flowers = true; playBuySound(); renderShop();
+                });
+                addCard('🎀 현관 화환', state.houseDecor.wreath ? '적용 완료!' : '현관문에 화환 걸기', state.houseDecor.wreath ? 0 : 120, state.houseDecor.wreath ? '완료' : '120G 구매', state.houseDecor.wreath ? 'bg-stone-100' : 'bg-emerald-50/90', state.houseDecor.wreath ? 'bg-stone-200 text-stone-600' : 'bg-emerald-200 text-emerald-950', () => {
+                    if (state.gold < 120) return showToast('골드가 부족해요.');
+                    state.gold -= 120; state.houseDecor.wreath = true; playBuySound(); renderShop();
+                });
+                addCard('🏮 정원 등불', `보유: ${state.lanternCount}개`, 150, '150G 구매', 'bg-amber-50/90', 'bg-amber-200 text-amber-950', () => {
+                    if (state.gold < 150) return showToast('골드가 부족해요.');
+                    state.gold -= 150; state.lanternCount++; state.houseDecor.lantern = true; playBuySound(); renderShop();
+                });
+                [
+                    { idx: 1, name: '라벤더 지붕', reqLv: 7, cost: 750, color: 'bg-purple-50/90', btn: 'bg-purple-200 text-purple-950' },
+                    { idx: 2, name: '세이지 지붕', reqLv: 9, cost: 950, color: 'bg-emerald-50/90', btn: 'bg-emerald-200 text-emerald-950' },
+                ].forEach(s => {
+                    const isCurrent = state.houseStyle === s.idx;
+                    const unlocked = state.level >= s.reqLv;
+                    addCard(`🏠 ${s.name} (Lv.${s.reqLv})`, isCurrent ? '현재 적용 중' : unlocked ? `${s.cost}G 업그레이드` : `Lv.${s.reqLv}에서 해금`, isCurrent ? 0 : s.cost, isCurrent ? '완료' : unlocked ? `${s.cost}G` : `Lv.${s.reqLv} 필요`, isCurrent || !unlocked ? 'bg-stone-100' : s.color, isCurrent ? 'bg-stone-200 text-stone-600' : unlocked ? s.btn : 'bg-stone-200 text-stone-500', () => {
+                        if (!unlocked) return showToast(`🔒 Lv.${s.reqLv}에서 열려요!`);
+                        if (state.gold < s.cost) return showToast('골드가 부족해요!');
+                        state.gold -= s.cost; state.houseStyle = s.idx; playBuySound(); renderShop();
+                    });
+                });
+            }
+        }
+
+        function openIslandBuffModal() {
+            const list = document.getElementById('islandBuffList');
+            list.innerHTML = '';
+            ['green', 'rose', 'red', 'gold'].forEach(k => {
+                const lv = state.toolLv[k] || 1;
+                if (lv <= 1) return;
+                const info = GRAPE_TYPES[k];
+                const rangeText = lv === 2 ? '2×2' : '3×3';
+                const rem = state.areaBuffTimers[k] || 0;
+                const btn = document.createElement('button');
+                btn.className = 'game-btn w-full rounded-2xl p-3 bg-emerald-50 border-2 border-emerald-200 flex items-center justify-between text-left hover:bg-emerald-100';
+                btn.innerHTML = `<span class="flex items-center gap-2 text-stone-800 text-base">${getGrapeIconSvg(k, 22)}<b>${info.name} 가위 (${rangeText})</b></span><span class="text-xs sm:text-sm text-emerald-800 font-bold">${rem > 0 ? `${Math.ceil(rem)}초 남음` : '비활성'}</span>`;
+                btn.onclick = () => {
+                    state.islandRestCount++; state.islandBuffPending = false; state.areaBuffTimers[k] = 30;
+                    document.getElementById('islandBuffModal').classList.add('hidden');
+                    playTone(880, 0.16, 'triangle', 0.08);
+                    showToast(`✂️ ${info.name} 수확 면적 확장 버프 30초간 재활성화! (${state.islandRestCount}/2)`);
+                };
+                list.appendChild(btn);
+            });
+            document.getElementById('islandBuffModal').classList.remove('hidden');
+        }
+
+        function renderStats(statType = activeStatType) {
+            const body = document.getElementById('statsBody');
+            const titleEl = document.getElementById('statsTitle');
+            if (!body) return;
+            const s = SEASONS[state.seasonIdx] || SEASONS[0];
+            const seasonRem = Math.max(0, s.dur - state.seasonTimer);
+            const needXp = getNeedXp(state.level);
+            if (statType === 'season') {
+                if (titleEl) titleEl.textContent = `${s.icon} 현재 계절`;
+                body.innerHTML = `<div class="rounded-2xl p-4 bg-amber-50 border border-amber-200 text-center space-y-1"><div class="text-3xl font-bold">${s.icon} ${s.name}</div><div id="statsSeasonRem" class="text-base text-stone-700 font-bold">다음 계절까지 ${formatSec(seasonRem)}</div></div>`;
+                return;
+            }
+            if (statType === 'gold') {
+                if (titleEl) titleEl.textContent = '🪙 골드 현황';
+                body.innerHTML = `<div class="rounded-2xl p-4 bg-yellow-50 border border-yellow-200 text-center"><div class="text-3xl font-bold text-amber-900">${state.gold}G</div></div>`;
+                return;
+            }
+            if (statType === 'basket') {
+                if (titleEl) titleEl.textContent = '🧺 바구니 · 보관 포도';
+                const rows = ['green', 'rose', 'red', 'gold'].map(k => `<div class="rounded-2xl p-2.5 bg-white border border-stone-200 flex items-center justify-between text-sm"><div class="flex items-center gap-1.5 font-bold">${getGrapeIconSvg(k, 20)}<span>${GRAPE_TYPES[k].name}</span></div><span>보관 <b>${state.storedByType[k] || 0}</b>송이</span></div>`).join('');
+                body.innerHTML = `<div class="rounded-2xl p-3 bg-purple-50 border border-purple-200 flex justify-between"><span>현재 바구니</span><b>${state.basket} / ${state.basketCap}</b></div><div class="space-y-1.5">${rows}</div>`;
+                return;
+            }
+            if (statType === 'wine') {
+                if (titleEl) titleEl.textContent = '🍾 와인 · 오크통';
+                const rows = ['green', 'rose', 'red', 'gold'].map(k => `<div class="rounded-2xl p-2.5 bg-white border border-stone-200 flex items-center justify-between text-sm"><div class="flex items-center gap-1.5 font-bold">${getGrapeIconSvg(k, 20)}<span>${GRAPE_TYPES[k].name} 와인</span></div><span>일반 <b>${state.wineByType[k] || 0}</b>병${state.goldBreweryUnlocked ? ` · ★<b>${state.premiumWineByType[k] || 0}</b> (${state.awardsByType[k] || 0}/3)` : ''}</span></div>`).join('');
+                body.innerHTML = `<div class="space-y-1.5">${rows}</div>`;
+                return;
+            }
+            if (statType === 'honey') {
+                if (titleEl) titleEl.textContent = '🍯 꿀단지 현황';
+                body.innerHTML = `<div class="rounded-2xl p-4 bg-amber-50 border border-amber-200 text-center"><div class="text-3xl font-bold text-amber-900">🍯 ${state.honey || 0}개</div></div>`;
+                return;
+            }
+            if (titleEl) titleEl.textContent = '⭐ 레벨 · 경험치';
+            body.innerHTML = `<div class="rounded-2xl p-4 bg-emerald-50 border border-emerald-200 text-center space-y-2"><div class="text-3xl font-bold text-emerald-900">Lv.${state.level}</div><div class="text-sm text-stone-700 font-bold">${state.xp} / ${needXp} XP</div></div>`;
+        }
+
+        let lastZoneType = null;
+        let charBubble = { text: '', type: 'green', timer: 0, maxTimer: 2.2 };
+
+        function tryAutoHarvest() {
+            if (player.inBoat) return;
+            if (state.seasonIdx === 3) {
+                for (let i = snowPiles.length - 1; i >= 0; i--) {
+                    const sp = snowPiles[i];
+                    if (Math.hypot(sp.x - player.x, sp.y - player.y) <= 38) {
+                        snowPiles.splice(i, 1); player.harvestTimer = 0.28; state.gold += 10; addXp(4);
+                        spawnPop(sp.x, sp.y, '#e0f2fe'); playPopSound(); showToast('❄️ 눈치우기 완료! (+10G · +4 XP)'); return;
+                    }
+                }
+                for (const row of vines) {
+                    for (const v of row) {
+                        if (!v || !v.active || !v.needsPrune) continue;
+                        if (Math.hypot(v.x - player.x, v.y - player.y) <= 36) {
+                            v.needsPrune = false; player.harvestTimer = 0.28; state.gold += 3; addXp(5);
+                            spawnPop(v.x, v.y, '#93c5fd'); playPopSound(); showToast('✂️ 겨울 가지치기 완료! (+3G · +5 XP)'); return;
+                        }
+                    }
+                }
+                return;
+            }
+            const allowedGrapes = SEASON_GRAPES[state.seasonIdx] || [];
+            const inLakeOrIsland = isInLake(player.x, player.y) || isOnIsland(player.x, player.y);
+            const curZone = (isInYard(player.x, player.y) || inLakeOrIsland) ? 'yard' : getGrapeTypeByPos(player.x, player.y);
+            if (curZone !== lastZoneType) {
+                lastZoneType = curZone;
+                if (curZone !== 'yard') {
+                    const zInfo = GRAPE_TYPES[curZone];
+                    if (zInfo && !allowedGrapes.includes(curZone)) charBubble = { text: `${zInfo.name}는 ${GRAPE_SEASON_NAME[curZone]}에 수확해요`, type: curZone, timer: 2.2, maxTimer: 2.2 };
+                    else if (zInfo && state.level < zInfo.unlockLv) charBubble = { text: `${zInfo.name} Lv.${zInfo.unlockLv}에서 열려요`, type: curZone, timer: 2.2, maxTimer: 2.2 };
+                }
+            }
+            if (inLakeOrIsland || state.basket >= state.basketCap) return;
+            for (const row of vines) {
+                for (const v of row) {
+                    if (!v || !v.active || !v.hasGrape) continue;
+                    const gInfo = GRAPE_TYPES[v.type] || GRAPE_TYPES.green;
+                    if (state.level < gInfo.unlockLv || !allowedGrapes.includes(v.type)) continue;
+                    const tLv = state.toolLv[v.type] || 1;
+                    const effLv = (state.areaBuffTimers[v.type] || 0) > 0 ? tLv : 1;
+                    const radius = effLv === 1 ? 30 : effLv === 2 ? 56 : 82;
+                    if (Math.hypot(v.x - player.x, v.y - player.y) <= radius) {
+                        v.hasGrape = false; v.stage = 0; state.basket++;
+                        state.storedByType[v.type] = (state.storedByType[v.type] || 0) + 1;
+                        player.harvestTimer = 0.28; addXp(2); spawnPop(v.x, v.y, gInfo.pop); playPopSound();
+                        if (state.basket >= state.basketCap) { showToast('🧺 바구니가 가득 찼어요! 양조장에서 비워주세요.'); return; }
+                    }
+                }
+            }
+        }
+
+        function update(dt) {
+            const curSeason = SEASONS[state.seasonIdx] || SEASONS[0];
+            state.seasonTimer += dt;
+            if (state.seasonTimer >= curSeason.dur) {
+                state.seasonTimer = 0;
+                state.seasonIdx = (state.seasonIdx + 1) % 4;
+                state.islandRestCount = 0; state.honeySpawnTimer = 42;
+                refreshTreeHoney(0.39);
+                if (state.seasonIdx === 0) {
+                    state.year++;
+                    for (const row of vines) for (const v of row) {
+                        if (!v.active) continue;
+                        const curStage = v.stage ?? (v.hasGrape ? 3 : 0);
+                        if (curStage < 3) v.stage = Math.min(3, curStage + (state.fertilizer[v.type] ? 2 : 1));
+                        v.hasGrape = (v.stage === 3);
+                    }
+                    showToast('🌱 봄이에요! 상큼한 청포도를 수확하고 양조장에 재료를 모으세요.');
+                } else if (state.seasonIdx === 1) showToast('☀️ 여름이에요! 로제·레드 포도를 수확하고 꿀단지를 모으세요.');
+                else if (state.seasonIdx === 2) showToast('🍂 가을이에요! 골드 포도를 수확하고 ★ 프리미엄 와인을 출품하세요.');
+                else {
+                    for (const row of vines) for (const v of row) if (v && v.active) v.needsPrune = Math.random() < 0.125;
+                    spawnSnowPiles();
+                    showToast('❄️ 겨울이에요! 얼음 낚시, ✂️ 가지치기, ❄️ 눈치우기를 즐기세요.');
+                }
+            }
+            if (state.gustCooldown > 0) state.gustCooldown = Math.max(0, state.gustCooldown - dt);
+            if (state.fishCooldown > 0) state.fishCooldown = Math.max(0, state.fishCooldown - dt);
+            if (state.fishSpeedTimer > 0) state.fishSpeedTimer = Math.max(0, state.fishSpeedTimer - dt);
+            if (player.harvestTimer > 0) player.harvestTimer = Math.max(0, player.harvestTimer - dt);
+            if (charBubble.timer > 0) charBubble.timer = Math.max(0, charBubble.timer - dt);
+
+            if (state.brewingQueue.length > 0) {
+                for (let i = state.brewingQueue.length - 1; i >= 0; i--) {
+                    const q = state.brewingQueue[i];
+                    q.remaining -= dt;
+                    if (q.remaining <= 0) {
+                        state.brewingQueue.splice(i, 1);
+                        const gInfo = GRAPE_TYPES[q.type] || GRAPE_TYPES.green;
+                        if (q.premium) state.premiumWineByType[q.type] = (state.premiumWineByType[q.type] || 0) + q.count;
+                        else state.wineByType[q.type] = (state.wineByType[q.type] || 0) + q.count;
+                        state.wine += q.count; addXp(6 * q.count); playTone(780, 0.16, 'triangle', 0.08);
+                        showToast(`🍾 ${q.premium ? '★ ' : ''}${gInfo.name} 와인 ${q.count}병 완성!`);
+                    }
+                }
+            }
+
+            ['green', 'rose', 'red', 'gold'].forEach(k => {
+                if ((state.areaBuffTimers[k] || 0) > 0) state.areaBuffTimers[k] = Math.max(0, state.areaBuffTimers[k] - dt);
+            });
+
+            state.honeySpawnTimer = (typeof state.honeySpawnTimer === 'number' ? state.honeySpawnTimer : 42) - dt;
+            if (state.honeySpawnTimer <= 0) { state.honeySpawnTimer = 42; refreshTreeHoney(0.39); }
+
+            const hasAreaUpgrade = ['green', 'rose', 'red', 'gold'].some(k => (state.toolLv[k] || 1) > 1);
+            const onIslandNowCheck = !player.inBoat && isOnIsland(player.x, player.y);
+            if (onIslandNowCheck && !state.wasOnIsland) {
+                state.wasOnIsland = true;
+                if (!hasAreaUpgrade) showToast('🏝️ 꽃과 새가 있는 작은 섬이에요!');
+                else if (state.islandRestCount < 2) showToast(`🏝️ 섬에서 쉬었어요! (남은 횟수: ${2 - state.islandRestCount}번)`);
+            } else if (!onIslandNowCheck && state.wasOnIsland) {
+                state.wasOnIsland = false;
+                if (hasAreaUpgrade && state.islandRestCount < 2) state.islandBuffPending = true;
+            }
+
+            let mx = 0, my = 0;
+            if (keys['arrowleft'] || keys['a']) mx -= 1;
+            if (keys['arrowright'] || keys['d']) mx += 1;
+            if (keys['arrowup'] || keys['w']) my -= 1;
+            if (keys['arrowdown'] || keys['s']) my += 1;
+            if (mx !== 0 || my !== 0) moveTarget = null;
+            else if (moveTarget) {
+                const dx = moveTarget.x - player.x, dy = moveTarget.y - player.y;
+                if (Math.hypot(dx, dy) > 8) { mx = dx; my = dy; } else moveTarget = null;
+            }
+            const len = Math.hypot(mx, my);
+            if (len > 0) {
+                const speed = (135 + (state.speedLv - 1) * 30) * (player.inBoat ? 1.2 : 1) * (state.fishSpeedTimer > 0 ? 1.4 : 1);
+                const nx = Math.max(TILE, Math.min(WORLD_W - TILE, player.x + (mx / len) * speed * dt));
+                const ny = Math.max(TILE * 1.2, Math.min(WORLD_H - TILE, player.y + (my / len) * speed * dt));
+                if (player.inBoat ? isInLake(nx, ny) : (state.seasonIdx === 3 || !isInLake(nx, ny))) {
+                    player.x = nx; player.y = ny;
+                } else moveTarget = null;
+                player.step += dt * 11;
+            }
+
+            tryAutoHarvest();
+
+            if (!player.inBoat) {
+                for (const lm of landmarks) {
+                    if (lm.kind === 'tree' && lm.hasHoney && Math.hypot(lm.x - player.x, lm.y - player.y) < lm.r + 34) {
+                        lm.hasHoney = false; state.honey = (state.honey || 0) + 1; state.gold += 5;
+                        spawnPop(lm.x, lm.y - 16 * lm.scale, '#fbbf24'); playBuySound();
+                        showToast(`🍯 꿀단지를 얻었어요! (+5G · 보유: ${state.honey}개)`);
+                    }
+                }
+            }
+
+            if (state.seasonIdx !== 3) {
+                for (const b of butterflies) {
+                    b.phase += dt * b.speed * 2.2;
+                    b.x = b.baseX + Math.sin(b.phase * 0.7) * 28;
+                    b.y = b.baseY + Math.cos(b.phase * 0.55) * 20;
+                }
+            }
+
+            for (const f of lakeFishes) {
+                if (f.active) { f.t += dt; if (f.t >= f.dur) { f.active = false; f.timer = 2.0 + Math.random() * 3.8; } }
+                else {
+                    f.timer -= dt;
+                    if (f.timer <= 0) {
+                        const a = Math.random() * Math.PI * 2, rr = 0.22 + Math.random() * 0.62;
+                        f.x = LAKE.x + Math.cos(a) * LAKE.rx * rr; f.y = LAKE.y + Math.sin(a) * LAKE.ry * rr;
+                        f.active = true; f.t = 0; f.dur = state.seasonIdx === 3 ? 1.15 : 0.9; f.dir = Math.random() < 0.5 ? 1 : -1;
+                    }
+                }
+            }
+
+            const getBirdTarget = (b, spot) => spot === 'tree'
+                ? { x: ISLAND.x - 16 + b.treeOffset.x, y: ISLAND.y - 6 + b.treeOffset.y }
+                : { x: ISLAND.x + 12 + b.benchOffset.x, y: ISLAND.y + 8 + b.benchOffset.y };
+            for (const b of islandBirds) {
+                const startPos = getBirdTarget(b, b.spot);
+                if (b.mode === 'perch') {
+                    b.x = startPos.x; b.y = startPos.y; b.timer -= dt;
+                    if (b.timer <= 0) { b.mode = 'fly'; b.timer = b.flyDur; b.nextSpot = b.spot === 'tree' ? 'bench' : 'tree'; }
+                } else {
+                    const endPos = getBirdTarget(b, b.nextSpot);
+                    const p = Math.min(1, 1 - b.timer / b.flyDur);
+                    b.x = startPos.x + (endPos.x - startPos.x) * p;
+                    b.y = startPos.y + (endPos.y - startPos.y) * p - Math.sin(p * Math.PI) * 26;
+                    b.facing = endPos.x >= startPos.x ? 1 : -1; b.timer -= dt;
+                    if (b.timer <= 0) { b.spot = b.nextSpot; b.mode = 'perch'; b.timer = 3.0 + Math.random() * 4.0; }
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].life -= dt; particles[i].x += particles[i].vx * dt; particles[i].y += particles[i].vy * dt;
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+
+            const s = SEASONS[state.seasonIdx] || SEASONS[0];
+            document.getElementById('seasonIcon').textContent = s.icon;
+            document.getElementById('hudSeason').textContent = s.name;
+            document.getElementById('hudGold').textContent = state.gold;
+            document.getElementById('hudBasket').textContent = `${state.basket} / ${state.basketCap}`;
+            document.getElementById('hudWine').textContent = state.wine;
+            document.getElementById('hudHoney').textContent = state.honey || 0;
+            document.getElementById('hudLv').textContent = `Lv.${state.level}`;
+            const needXp = getNeedXp(state.level);
+            document.getElementById('hudXpBar').style.width = `${Math.min(100, Math.round((state.xp / needXp) * 100))}%`;
+
+            const oakBtn = document.getElementById('btnOakBarrel');
+            oakBtn.textContent = state.brewingQueue.length > 0 ? `🛢️ 오크통 (${formatSec(state.brewingQueue[0].remaining)})` : '🛢️ 오크통';
+
+            const nearDock = DOCKS.some(d => Math.hypot(player.x - d.x, player.y - d.y) < 70);
+            const onIslandNow = isOnIsland(player.x, player.y);
+            const canFish = state.seasonIdx === 3 ? isInLake(player.x, player.y) : (player.inBoat && isInLake(player.x, player.y));
+            const fishBtn = document.getElementById('btnFish');
+            fishBtn.classList.toggle('hidden', !canFish);
+            fishBtn.textContent = state.fishCooldown > 0 ? `🎣 ${Math.ceil(state.fishCooldown)}초 (${state.fishSuccessCount || 0}/3)` : `🎣 낚시 (${state.fishSuccessCount || 0}/3)`;
+            document.getElementById('btnBoat').classList.toggle('hidden', !(state.seasonIdx !== 3 && (player.inBoat || nearDock || onIslandNow)));
+            document.getElementById('btnBoat').textContent = player.inBoat ? '⚓ 내리기' : '🛶 배 타기';
+            document.getElementById('btnIslandBuff').classList.toggle('hidden', !(state.islandBuffPending && hasAreaUpgrade && state.islandRestCount < 2));
+            document.getElementById('btnGust').classList.toggle('hidden', !(state.gustUnlocked && state.seasonIdx !== 3));
+            document.getElementById('btnGust').textContent = state.gustCooldown > 0 ? `💨 돌풍 (${Math.ceil(state.gustCooldown)})` : '💨 돌풍';
+            document.getElementById('btnSellWine').classList.toggle('hidden', !(Math.hypot(player.x - WINERY.x, player.y - WINERY.y) < 110 && state.wine > 0));
+        }
+
+        function draw() {
+            const vw = window.innerWidth, vh = window.innerHeight;
+            const viewW = vw / cameraZoom, viewH = vh / cameraZoom;
+            const topPad = 110 / cameraZoom, bottomPad = 110 / cameraZoom;
+            const camCenterX = camX + viewW / 2, camCenterY = camY + viewH / 2;
+            const deadW = viewW * 0.1, deadH = viewH * 0.1;
+            let goalCenterX = camCenterX, goalCenterY = camCenterY;
+            if (Math.abs(player.x - camCenterX) > deadW) goalCenterX = player.x - Math.sign(player.x - camCenterX) * deadW;
+            if (Math.abs(player.y - camCenterY) > deadH) goalCenterY = player.y - Math.sign(player.y - camCenterY) * deadH;
+            camX += (Math.max(0, Math.min(WORLD_W - viewW, goalCenterX - viewW / 2)) - camX) * 0.12;
+            camY += (Math.max(-topPad, Math.min(WORLD_H - viewH + bottomPad, goalCenterY - viewH / 2)) - camY) * 0.12;
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.fillStyle = state.seasonIdx === 3 ? '#dbe8f4' : state.seasonIdx === 2 ? '#9db54a' : state.seasonIdx === 1 ? '#74a83d' : '#88c04b';
+            ctx.fillRect(0, 0, vw, vh);
+
+            ctx.save();
+            ctx.scale(cameraZoom, cameraZoom);
+            ctx.translate(-camX, -camY);
+
+            ctx.fillStyle = state.seasonIdx === 3 ? '#cfd9e3' : '#d9c69e';
+            ctx.beginPath(); ctx.ellipse(CX, CY, YARD_RX, YARD_RY, 0, 0, Math.PI * 2); ctx.fill();
+
+            const drawPathStroke = (color, width) => {
+                ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                ctx.beginPath();
+                for (let x = TILE; x <= WORLD_W - TILE; x += 64) { const y = CY + Math.sin((x - CX) * 0.008) * 34; if (x === TILE) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+                ctx.stroke();
+                ctx.beginPath();
+                for (let y = TILE; y <= WORLD_H - TILE; y += 64) { const x = CX + Math.sin((y - CY) * 0.008) * 34; if (y === TILE) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+                ctx.stroke();
+            };
+            drawPathStroke(state.seasonIdx === 3 ? '#c0cdd9' : '#c4aa7e', 66);
+            drawPathStroke(state.seasonIdx === 3 ? '#d2dde8' : '#dcc9a3', 56);
+
+            ctx.fillStyle = state.seasonIdx === 3 ? '#b6d8f2' : '#4fa3d1';
+            ctx.beginPath(); ctx.ellipse(LAKE.x, LAKE.y, LAKE.rx, LAKE.ry, 0, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = state.seasonIdx === 3 ? '#c9dce8' : '#7cb352';
+            ctx.beginPath(); ctx.ellipse(ISLAND.x, ISLAND.y, ISLAND.rx, ISLAND.ry, 0, 0, Math.PI * 2); ctx.fill();
+
+            for (const row of vines) {
+                for (const v of row) {
+                    if (!v.active || !v.hasGrape || state.seasonIdx === 3) continue;
+                    const g = GRAPE_TYPES[v.type] || GRAPE_TYPES.green;
+                    ctx.fillStyle = g.main;
+                    ctx.beginPath(); ctx.arc(v.x, v.y, 5.5, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+
+            const roofColors = ['#c95f44', '#8e6ab0', '#5e9678'];
+            ctx.fillStyle = '#f5ead6';
+            ctx.fillRect(HOUSE.x - HOUSE.w / 2, HOUSE.y - HOUSE.h / 2, HOUSE.w, HOUSE.h);
+            ctx.fillStyle = roofColors[state.houseStyle] || roofColors[0];
+            ctx.beginPath();
+            ctx.moveTo(HOUSE.x - HOUSE.w / 2 - 10, HOUSE.y - HOUSE.h / 2 + 2);
+            ctx.lineTo(HOUSE.x, HOUSE.y - HOUSE.h / 2 - 34);
+            ctx.lineTo(HOUSE.x + HOUSE.w / 2 + 10, HOUSE.y - HOUSE.h / 2 + 2);
+            ctx.closePath(); ctx.fill();
+
+            ctx.fillStyle = state.goldBreweryUnlocked ? '#fff5dc' : '#f0e4d2';
+            ctx.fillRect(BREWERY.x - BREWERY.w / 2, BREWERY.y - BREWERY.h / 2, BREWERY.w, BREWERY.h);
+            ctx.fillStyle = state.goldBreweryUnlocked ? '#e6a817' : '#7e4a96';
+            ctx.beginPath();
+            ctx.moveTo(BREWERY.x - BREWERY.w / 2 - 8, BREWERY.y - BREWERY.h / 2 + 4);
+            ctx.lineTo(BREWERY.x, BREWERY.y - BREWERY.h / 2 - 26);
+            ctx.lineTo(BREWERY.x + BREWERY.w / 2 + 8, BREWERY.y - BREWERY.h / 2 + 4);
+            ctx.closePath(); ctx.fill();
+
+            ctx.fillStyle = '#9e958b';
+            ctx.fillRect(CELLAR.x - CELLAR.w / 2, CELLAR.y - CELLAR.h / 2, CELLAR.w, CELLAR.h);
+
+            for (const lm of landmarks) {
+                if (lm.kind === 'tree') {
+                    ctx.fillStyle = '#7a4b2a'; ctx.fillRect(lm.x - 4, lm.y - 10, 8, 18);
+                    ctx.fillStyle = state.seasonIdx === 3 ? '#9fb5ad' : state.seasonIdx === 2 ? '#d98a3c' : '#2e7d32';
+                    ctx.beginPath(); ctx.arc(lm.x, lm.y - 18, 16 * lm.scale, 0, Math.PI * 2); ctx.fill();
+                    if (lm.hasHoney) { ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍯', lm.x + 10, lm.y - 14); }
+                }
+            }
+
+            const bob = Math.abs(Math.sin(player.step)) * 2;
+            ctx.fillStyle = '#ffe0bd';
+            ctx.beginPath(); ctx.arc(player.x, player.y - 16 - bob, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#4f86c6';
+            ctx.beginPath(); ctx.roundRect(player.x - 9, player.y - 8 - bob, 18, 16, 6); ctx.fill();
+            ctx.fillStyle = '#e8c07d';
+            ctx.beginPath(); ctx.ellipse(player.x, player.y - 25 - bob, 18, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+            for (const p of particles) {
+                ctx.globalAlpha = Math.max(0, p.life / p.max);
+                ctx.fillStyle = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+            updateFishBtnPosition(camX, camY);
+        }
+
+        function updateFishBtnPosition(camX, camY) {
+            const fishBtn = document.getElementById('btnFish');
+            if (!fishBtn || fishBtn.classList.contains('hidden')) return;
+            const sx = (player.x - camX) * cameraZoom;
+            const sy = (player.y - 46 - camY) * cameraZoom;
+            fishBtn.style.left = `${Math.max(70, Math.min(window.innerWidth - 70, sx))}px`;
+            fishBtn.style.top = `${Math.max(88, Math.min(window.innerHeight - 90, sy))}px`;
+        }
+
+        function drawMap() {
+            const w = mapCanvas.width = 340, h = mapCanvas.height = 340;
+            const sx = w / WORLD_W, sy = h / WORLD_H;
+            mapCtx.fillStyle = '#88c04b'; mapCtx.fillRect(0, 0, w, h);
+            mapCtx.fillStyle = '#4fa3d1'; mapCtx.beginPath(); mapCtx.ellipse(LAKE.x * sx, LAKE.y * sy, LAKE.rx * sx, LAKE.ry * sy, 0, 0, Math.PI * 2); mapCtx.fill();
+            mapCtx.fillStyle = '#ff3b30'; mapCtx.beginPath(); mapCtx.arc(player.x * sx, player.y * sy, 4.5, 0, Math.PI * 2); mapCtx.fill();
+        }
+
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            update(dt);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resize();
+            loadGame();
+            setInterval(() => saveGame(false), 30000);
+            requestAnimationFrame(gameLoop);
+
+            const intro = document.getElementById('introOverlay');
+            const guide = document.getElementById('guideOverlay');
+            if (intro) {
+                let closed = false;
+                const closeIntro = () => {
+                    if (closed) return;
+                    closed = true;
+                    state.bgmOn = true;
+                    const bgmBtn = document.getElementById('btnBgm');
+                    if (bgmBtn) bgmBtn.textContent = '🎵';
+                    Promise.resolve(ensureAudio()).then(() => playBgmStep());
+                    intro.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => intro.remove(), 750);
+                    if (guide) guide.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                };
+                const startBtn = document.getElementById('introStartBtn');
+                if (startBtn) startBtn.addEventListener('click', closeIntro);
+            }
+            if (guide) {
+                const guideStartBtn = document.getElementById('guideStartBtn');
+                const btnGuide = document.getElementById('btnGuide');
+                if (btnGuide) btnGuide.addEventListener('click', () => { playTone(620, 0.08, 'triangle', 0.07); guide.classList.remove('hidden', 'opacity-0', 'pointer-events-none'); });
+                if (guideStartBtn) guideStartBtn.addEventListener('click', () => {
+                    playTone(660, 0.12, 'triangle', 0.08);
+                    guide.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => guide.classList.add('hidden'), 500);
+                });
+            }
+        };
+    </script>
+</body>
+</html>
+```
