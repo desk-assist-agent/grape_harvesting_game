@@ -1182,11 +1182,14 @@
             honey: 0,
             gameCleared: false,
             houseStyle: 0,
+            ownedRoofs: [0],
             houseDecor: { flowers: false, lantern: false, wreath: false },
             flowerCount: 0,
             lanternCount: 0,
+            longFlowerCount: 0,
             flowerPositions: [],
             lanternPositions: [],
+            longFlowerPositions: [],
             gustUnlocked: false,
             gustUpgraded: false,
             gustCooldown: 0,
@@ -1686,6 +1689,7 @@
         function ensureDecorPositions() {
             if (!Array.isArray(state.flowerPositions)) state.flowerPositions = [];
             if (!Array.isArray(state.lanternPositions)) state.lanternPositions = [];
+            if (!Array.isArray(state.longFlowerPositions)) state.longFlowerPositions = [];
             const maxF = Math.min(state.flowerCount || 0, 8);
             while (state.flowerPositions.length < maxF) {
                 const i = state.flowerPositions.length;
@@ -1702,6 +1706,14 @@
                     y: HOUSE.y + HOUSE.h / 2 + 28,
                 });
             }
+            const maxLF = Math.min(state.longFlowerCount || 0, 6);
+            while (state.longFlowerPositions.length < maxLF) {
+                const i = state.longFlowerPositions.length;
+                state.longFlowerPositions.push({
+                    x: HOUSE.x - 38 + (i % 2) * 76,
+                    y: HOUSE.y + HOUSE.h / 2 + 44 + Math.floor(i / 2) * 20,
+                });
+            }
         }
         ensureDecorPositions();
 
@@ -1711,6 +1723,12 @@
                 const p = state.lanternPositions[i];
                 if (Math.hypot(wx - p.x, wy - (p.y - 8)) <= 18) {
                     return { type: 'lantern', index: i, pos: p };
+                }
+            }
+            for (let i = state.longFlowerPositions.length - 1; i >= 0; i--) {
+                const p = state.longFlowerPositions[i];
+                if (Math.abs(wx - p.x) <= 28 && Math.abs(wy - (p.y - 6)) <= 16) {
+                    return { type: 'longFlower', index: i, pos: p };
                 }
             }
             for (let i = state.flowerPositions.length - 1; i >= 0; i--) {
@@ -1733,6 +1751,12 @@
                     if (!Array.isArray(state.oakBarrelSlots)) state.oakBarrelSlots = [];
                     if (!Array.isArray(state.flowerPositions)) state.flowerPositions = [];
                     if (!Array.isArray(state.lanternPositions)) state.lanternPositions = [];
+                    if (!Array.isArray(state.ownedRoofs)) {
+                        state.ownedRoofs = [0];
+                        if (state.houseStyle > 0 && !state.ownedRoofs.includes(state.houseStyle)) {
+                            state.ownedRoofs.push(state.houseStyle);
+                        }
+                    }
                     ensureOakBarrelSlots();
                     ensureDecorPositions();
                     if (!state.premiumWineByType) state.premiumWineByType = { green: 0, rose: 0, red: 0, gold: 0 };
@@ -1768,7 +1792,6 @@
         let bgmNextTime = 0;
         let bgmMasterGain = null;
         let bgmMasterFilter = null;
-        let bgmCompressor = null;
         const BGM_WALTZ_CHORDS = [
             [261.63, 329.63, 392.00],
             [220.00, 261.63, 329.63],
@@ -1780,20 +1803,15 @@
             if (!audioCtx) return null;
             if (!bgmMasterGain) {
                 bgmMasterGain = audioCtx.createGain();
-                bgmMasterGain.gain.value = 0.6;
+                bgmMasterGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
 
                 bgmMasterFilter = audioCtx.createBiquadFilter();
                 bgmMasterFilter.type = 'lowpass';
-                bgmMasterFilter.frequency.value = 1200; // 따뜻하고 둥근 톤으로 정리
-                bgmMasterFilter.Q.value = 0.5;
-
-                bgmCompressor = audioCtx.createDynamicsCompressor();
-                bgmCompressor.threshold.value = -18;
-                bgmCompressor.ratio.value = 4;
+                bgmMasterFilter.frequency.value = 1100;
+                bgmMasterFilter.Q.value = 0.4;
 
                 bgmMasterGain.connect(bgmMasterFilter);
-                bgmMasterFilter.connect(bgmCompressor);
-                bgmCompressor.connect(audioCtx.destination);
+                bgmMasterFilter.connect(audioCtx.destination);
             }
             return bgmMasterGain;
         }
@@ -1804,39 +1822,49 @@
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
 
-            osc.type = 'sine'; // 가장 깨끗하고 지직거림 없는 순수 사인파
+            osc.type = 'sine';
             osc.frequency.setValueAtTime(freq, startTime);
 
-            // 클릭/팝 노이즈 방지를 위한 부드러운 어택 & 릴리즈
+            // 지직거림 없는 부드러운 페이드인/아웃
             gain.gain.setValueAtTime(0.0001, startTime);
-            gain.gain.exponentialRampToValueAtTime(peakVol, startTime + 0.035);
+            gain.gain.linearRampToValueAtTime(peakVol, startTime + 0.04);
             gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
             osc.connect(gain);
             gain.connect(dest);
 
+            osc.onended = () => {
+                try {
+                    osc.disconnect();
+                    gain.disconnect();
+                } catch (e) {}
+            };
+
             osc.start(startTime);
-            osc.stop(startTime + dur + 0.05);
+            osc.stop(startTime + dur + 0.04);
         }
 
         function scheduleBgm() {
             if (!state.bgmOn || !audioCtx || audioCtx.state !== 'running') return;
+            const dest = getBgmDestination();
             const now = audioCtx.currentTime;
-            if (bgmNextTime < now + 0.02) {
-                bgmNextTime = now + 0.06;
+            if (dest) {
+                dest.gain.setTargetAtTime(0.55, now, 0.08);
             }
-            while (bgmNextTime < now + 0.35) {
+            // 시간이 밀렸을 때 음이 한꺼번에 겹치지 않도록 재정렬
+            if (bgmNextTime < now + 0.04) {
+                bgmNextTime = now + 0.12;
+            }
+            while (bgmNextTime < now + 0.38) {
                 const bar = Math.floor(bgmStep / 3) % BGM_WALTZ_CHORDS.length;
                 const beat = bgmStep % 3;
                 const chord = BGM_WALTZ_CHORDS[bar];
 
                 if (beat === 0) {
-                    // 베이스 음
-                    playSmoothNote(chord[0] * 0.5, bgmNextTime, 0.55, 0.08);
+                    playSmoothNote(chord[0] * 0.5, bgmNextTime, 0.52, 0.075);
                 } else {
-                    // 화음 (부드러운 3화음)
                     chord.forEach(freq => {
-                        playSmoothNote(freq, bgmNextTime, 0.36, 0.028);
+                        playSmoothNote(freq, bgmNextTime, 0.34, 0.025);
                     });
                 }
                 bgmNextTime += 0.31;
@@ -1846,7 +1874,7 @@
 
         function startBgmLoop() {
             if (bgmTimer) return;
-            bgmTimer = setInterval(scheduleBgm, 100);
+            bgmTimer = setInterval(scheduleBgm, 120);
         }
 
         function playBgmStep() {
@@ -2280,11 +2308,13 @@
             state.honey = 0;
             state.gameCleared = false;
             state.houseStyle = 0;
-            state.houseDecor = { flowers: false, lantern: false, wreath: false };
-            state.flowerCount = 0;
+            state.ownedRoofs = [0];
+            state.houseDecor = { flowers: false, lantern: false, wreath: false },
             state.lanternCount = 0;
+            state.longFlowerCount = 0;
             state.flowerPositions = [];
             state.lanternPositions = [];
+            state.longFlowerPositions = [];
             state.gustUnlocked = false;
             state.gustUpgraded = false;
             state.gustCooldown = 0;
@@ -3155,9 +3185,9 @@
                         <div class="text-stone-800 text-lg">${title}</div>
                         <div class="text-stone-600 text-xs sm:text-sm">${desc}</div>
                     </div>
-                    <button class="game-btn shrink-0 rounded-xl px-3.5 py-2 text-sm sm:text-base ${btnClass} ${btnText === '완료' ? 'opacity-60 cursor-not-allowed' : ''}" ${btnText === '완료' ? 'disabled' : ''}>${btnText || (cost > 0 ? cost + 'G' : '완료')}</button>
+                    <button class="game-btn shrink-0 rounded-xl px-3.5 py-2 text-sm sm:text-base ${btnClass} ${btnText === '적용중' ? 'opacity-60 cursor-not-allowed' : ''}" ${btnText === '적용중' ? 'disabled' : ''}>${btnText || (cost > 0 ? cost + 'G' : '적용중')}</button>
                 `;
-                if (btnText !== '완료') {
+                if (btnText !== '적용중') {
                     div.querySelector('button').onclick = onBuy;
                 }
                 body.appendChild(div);
@@ -3165,7 +3195,7 @@
 
             if (state.shopTab === 1) {
                 if (state.speedLv >= 3) {
-                    addCard('👟 편한 장화 (3/3)', '이동 속도 최고 레벨!', 0, '완료', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
+                    addCard('👟 편한 장화 (3/3)', '이동 속도 최고 레벨!', 0, '적용중', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
                 } else {
                     const cost = state.speedLv * 55;
                     addCard(`👟 편한 장화 (${state.speedLv}/3)`, '이동 속도가 빨라져요', cost, '', 'bg-sky-50/90', 'bg-sky-200 text-sky-950', () => {
@@ -3176,7 +3206,7 @@
                 }
 
                 if (state.basketLv >= 6) {
-                    addCard('🧺 큰 바구니 (6/6)', `담는 용량 ${state.basketCap} · 최고 레벨!`, 0, '완료', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
+                    addCard('🧺 큰 바구니 (6/6)', `담는 용량 ${state.basketCap} · 최고 레벨!`, 0, '적용중', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
                 } else {
                     const basketSpecs = [
                         { cap: 45,  gold: 70,  grapeKey: 'green', grapeNeed: 15 },
@@ -3217,7 +3247,7 @@
                     const lv = state.toolLv[t.key] || 1;
                     const rangeText = lv === 1 ? '1×1' : lv === 2 ? '2×2' : '3×3';
                     if (lv >= 3) {
-                        addCard(`${t.icon} ${info.name} 가위 (3/3)`, `수확 범위 ${rangeText} · 최고 레벨! (30초 지속 · 1년마다/섬 휴식 시 재활성화)`, 0, '완료', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
+                        addCard(`${t.icon} ${info.name} 가위 (3/3)`, `수확 범위 ${rangeText} · 최고 레벨! (30초 지속 · 1년마다/섬 휴식 시 재활성화)`, 0, '적용중', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
                         return;
                     }
                     const nextLv = lv + 1;
@@ -3328,7 +3358,7 @@
 
                 const maxBarrels = 5;
                 if (state.oakBarrels >= maxBarrels) {
-                    addCard(`🛢️ 오크통 추가 (${state.oakBarrels}/${maxBarrels})`, '최대 개수(5개)까지 확장했어요!', 0, '완료', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
+                    addCard(`🛢️ 오크통 추가 (${state.oakBarrels}/${maxBarrels})`, '최대 개수(5개)까지 확장했어요!', 0, '적용중', 'bg-stone-100', 'bg-stone-200 text-stone-600', () => {});
                 } else {
                     const needLv = state.oakBarrels * 3;
                     const canBuy = state.level >= needLv;
@@ -3486,7 +3516,7 @@
                     '🏠 테라코타 지붕',
                     state.houseStyle === 0 ? '현재 적용 중 · 기본 지붕' : '기본 지붕 색으로 변경해요',
                     0,
-                    state.houseStyle === 0 ? '완료' : '적용 (0G)',
+                    state.houseStyle === 0 ? '적용중' : '적용 (0G)',
                     state.houseStyle === 0 ? 'bg-stone-100' : 'bg-orange-50/90',
                     state.houseStyle === 0 ? 'bg-stone-200 text-stone-600' : 'bg-orange-200 text-orange-950',
                     () => {
@@ -3507,10 +3537,24 @@
                     }
                 );
                 addCard(
+                    '🌷 길쭉한 화분',
+                    `보유: ${state.longFlowerCount || 0}개 · 기본 화분의 2배 가격 · 드래그 이동 가능`,
+                    200, '200G 구매', 'bg-pink-50/90', 'bg-pink-200 text-pink-950',
+                    () => {
+                        if (state.gold < 200) return showToast('골드가 부족해요. (200G 필요)');
+                        state.gold -= 200;
+                        state.longFlowerCount = (state.longFlowerCount || 0) + 1;
+                        ensureDecorPositions();
+                        playBuySound();
+                        showToast(`🌷 길쭉한 화분 추가! (총 ${state.longFlowerCount}개 · 드래그로 이동 가능)`);
+                        renderShop();
+                    }
+                );
+                addCard(
                     '🎀 현관 화환',
                     state.houseDecor.wreath ? '적용 완료!' : '현관문에 아기자기한 화환을 걸어요',
                     state.houseDecor.wreath ? 0 : 120,
-                    state.houseDecor.wreath ? '완료' : '120G 구매',
+                    state.houseDecor.wreath ? '적용중' : '120G 구매',
                     state.houseDecor.wreath ? 'bg-stone-100' : 'bg-emerald-50/90',
                     state.houseDecor.wreath ? 'bg-stone-200 text-stone-600' : 'bg-emerald-200 text-emerald-950',
                     () => {
@@ -3539,29 +3583,43 @@
                 ];
                 roofUpgrades.forEach(s => {
                     const isCurrent = state.houseStyle === s.idx;
+                    const isOwned = Array.isArray(state.ownedRoofs) && state.ownedRoofs.includes(s.idx);
                     const unlocked = state.level >= s.reqLv;
                     const desc = isCurrent
                         ? `현재 적용 중 (Lv.${s.reqLv} 지붕)`
-                        : unlocked
-                            ? `Lv.${s.reqLv} 해제 · 집 지붕을 ${s.name}(으)로 업그레이드해요`
-                            : `Lv.${s.reqLv}에서 해제돼요! (현재 Lv.${state.level}) · 비용: ${s.cost}G`;
+                        : isOwned
+                            ? `구매 완료 · 언제든 무료로 전환할 수 있어요`
+                            : unlocked
+                                ? `Lv.${s.reqLv} 해제 · 집 지붕을 ${s.name}(으)로 업그레이드해요`
+                                : `Lv.${s.reqLv}에서 해제돼요! (현재 Lv.${state.level}) · 비용: ${s.cost}G`;
                     const btnText = isCurrent
-                        ? '완료'
+                        ? '적용중'
                         : unlocked
                             ? `${s.cost}G 업그레이드`
                             : `Lv.${s.reqLv} 필요`;
-                    const bgClass = isCurrent || !unlocked ? 'bg-stone-100' : s.color;
+                    const bgClass = isCurrent ? 'bg-stone-100' : (isOwned || unlocked) ? s.color : 'bg-stone-100';
                     const btnClass = isCurrent
                         ? 'bg-stone-200 text-stone-600'
-                        : unlocked
+                        : (isOwned || unlocked)
                             ? s.btn
                             : 'bg-stone-200 text-stone-500';
-                    addCard(`🏠 ${s.name} (Lv.${s.reqLv})`, desc, isCurrent ? 0 : s.cost, btnText, bgClass, btnClass, () => {
+                    addCard(`🏠 ${s.name} (Lv.${s.reqLv})`, desc, (isCurrent || isOwned) ? 0 : s.cost, btnText, bgClass, btnClass, () => {
                         if (isCurrent) return;
+                        if (isOwned) {
+                            state.houseStyle = s.idx;
+                            saveGame(false);
+                            playTone(620, 0.1, 'triangle', 0.08);
+                            showToast(`🏠 집을 ${s.name}(으)로 바꿨어요!`);
+                            renderShop();
+                            return;
+                        }
                         if (!unlocked) return showToast(`🔒 ${s.name}은 Lv.${s.reqLv}에서 열려요! (현재 Lv.${state.level})`);
                         if (state.gold < s.cost) return showToast(`골드가 부족해요! (${s.cost}G 필요)`);
                         state.gold -= s.cost;
+                        if (!Array.isArray(state.ownedRoofs)) state.ownedRoofs = [0];
+                        if (!state.ownedRoofs.includes(s.idx)) state.ownedRoofs.push(s.idx);
                         state.houseStyle = s.idx;
+                        saveGame(false);
                         playBuySound();
                         showToast(`🏠 집을 ${s.name}(으)로 업그레이드했어요!`);
                         renderShop();
@@ -5134,6 +5192,35 @@
             ctx.fillStyle = '#7a4b2a';
             ctx.beginPath(); ctx.roundRect(hx - 13, hTop + hh - 33, 26, 33, [4, 4, 0, 0]); ctx.fill();
             ctx.fillStyle = '#f5d76e';
+            ctx.beginPath(); ctx.arc(hx + 8, hTop + hh - 16, 2.5, 0, Math.PI * 2); ctx.fill();
+
+            if (state.houseDecor.wreath) {
+                const wx0 = hx;
+                const wy0 = hTop + hh - 22;
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.beginPath(); ctx.arc(wx0, wy0 + 1.5, 8.2, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#3f7a2c';
+                ctx.beginPath(); ctx.arc(wx0, wy0, 8, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#58a33e';
+                ctx.beginPath(); ctx.arc(wx0, wy0, 6.2, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#7a4b2a';
+                ctx.beginPath(); ctx.arc(wx0, wy0, 3.4, 0, Math.PI * 2); ctx.fill();
+                // 화환 위 빨간 열매 & 리본 포인트
+                ctx.fillStyle = '#e04f6b';
+                ctx.beginPath();
+                ctx.arc(wx0 - 4.5, wy0 - 3, 1.5, 0, Math.PI * 2);
+                ctx.arc(wx0 + 4.5, wy0 - 3, 1.5, 0, Math.PI * 2);
+                ctx.arc(wx0, wy0 + 4.8, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ff6b81';
+                ctx.beginPath();
+                ctx.ellipse(wx0 - 3.2, wy0 - 6.8, 3.2, 1.8, -0.4, 0, Math.PI * 2);
+                ctx.ellipse(wx0 + 3.2, wy0 - 6.8, 3.2, 1.8, 0.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#c43753';
+                ctx.beginPath(); ctx.arc(wx0, wy0 - 6.8, 1.8, 0, Math.PI * 2); ctx.fill();
+            }
+
             ensureDecorPositions();
             const potPalette = [
                 { petal: '#ff8fb1', inner: '#ffd1e1', center: '#ffe066', bud: '#ff5d8f' },
@@ -5213,6 +5300,76 @@
                 }
                 ctx.fillStyle = pal.center;
                 ctx.beginPath(); ctx.arc(fx, fy - 12.2, 2.1, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // 길쭉한 화분 (드래그 이동 가능)
+            for (let i = 0; i < state.longFlowerPositions.length; i++) {
+                const lx = state.longFlowerPositions[i].x;
+                const ly = state.longFlowerPositions[i].y;
+
+                // 드래그 중 선택 링
+                if (draggingDecor && draggingDecor.type === 'longFlower' && draggingDecor.index === i) {
+                    ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.roundRect(lx - 28, ly - 5, 56, 15, 6); ctx.stroke();
+                }
+
+                // 그림자
+                ctx.fillStyle = 'rgba(0,0,0,0.18)';
+                ctx.beginPath(); ctx.ellipse(lx, ly + 7, 25, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+
+                // 길쭉한 테라코타/우드 플랜터 박스
+                const boxGrad = ctx.createLinearGradient(lx - 24, ly, lx + 24, ly);
+                boxGrad.addColorStop(0, '#c9744d');
+                boxGrad.addColorStop(0.5, '#e08e66');
+                boxGrad.addColorStop(1, '#9c4e2e');
+                ctx.fillStyle = boxGrad;
+                ctx.beginPath();
+                ctx.moveTo(lx - 24, ly - 5);
+                ctx.lineTo(lx + 24, ly - 5);
+                ctx.lineTo(lx + 21, ly + 6);
+                ctx.lineTo(lx - 21, ly + 6);
+                ctx.closePath();
+                ctx.fill();
+
+                // 장식 띠 & 세로 선
+                ctx.fillStyle = 'rgba(255, 244, 224, 0.65)';
+                ctx.fillRect(lx - 22.5, ly - 0.2, 45, 1.8);
+                ctx.fillStyle = '#e5956e';
+                ctx.strokeStyle = '#8f472a';
+                ctx.lineWidth = 0.8;
+                ctx.beginPath(); ctx.roundRect(lx - 25.5, ly - 7.5, 51, 3.6, 1.5); ctx.fill(); ctx.stroke();
+
+                // 흙
+                ctx.fillStyle = '#5c3c24';
+                ctx.fillRect(lx - 22, ly - 6.8, 44, 2.2);
+
+                // 풍성한 잎사귀
+                const leafOffsets = [-16, -8, 0, 8, 16];
+                for (const ox of leafOffsets) {
+                    ctx.fillStyle = ox % 16 === 0 ? '#3b7d33' : '#58a843';
+                    ctx.beginPath(); ctx.ellipse(lx + ox, ly - 9.2, 6, 3, ox * 0.03, 0, Math.PI * 2); ctx.fill();
+                }
+
+                // 3송이 꽃
+                const trio = [
+                    { ox: -13, c: '#ff8fb1', mid: '#ffe066' },
+                    { ox: 0,   c: '#ffd166', mid: '#ff9f1c' },
+                    { ox: 13,  c: '#c084fc', mid: '#fef08a' },
+                ];
+                for (const f of trio) {
+                    const fx = lx + f.ox;
+                    const fy = ly - 12.6;
+                    ctx.fillStyle = f.c;
+                    for (let p = 0; p < 5; p++) {
+                        const a = (p / 5) * Math.PI * 2 - Math.PI / 2;
+                        ctx.beginPath();
+                        ctx.arc(fx + Math.cos(a) * 3.6, fy + Math.sin(a) * 3.2, 2.6, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.fillStyle = f.mid;
+                    ctx.beginPath(); ctx.arc(fx, fy, 1.8, 0, Math.PI * 2); ctx.fill();
+                }
             }
 
             // 정원 등불 (클래식 가로등 + 일렁이는 따뜻한 불빛)
