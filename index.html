@@ -1766,8 +1766,9 @@
         let bgmTimer = null;
         let bgmStep = 0;
         let bgmNextTime = 0;
+        let bgmMasterGain = null;
         let bgmMasterFilter = null;
-        let bgmBufferCache = {};
+        let bgmCompressor = null;
         const BGM_WALTZ_CHORDS = [
             [261.63, 329.63, 392.00],
             [220.00, 261.63, 329.63],
@@ -1775,62 +1776,69 @@
             [196.00, 246.94, 293.66],
         ];
 
-        function getWaltzBuffer(bar, isBass) {
-            const key = `${bar}_${isBass ? 'b' : 'c'}`;
-            if (bgmBufferCache[key]) return bgmBufferCache[key];
-            const sr = audioCtx.sampleRate;
-            const dur = isBass ? 0.62 : 0.42;
-            const len = Math.floor(sr * dur);
-            const fadeOutLen = Math.floor(sr * 0.03); // 끝부분 30ms 부드러운 페이드아웃 (지직거림 방지)
-            const buf = audioCtx.createBuffer(1, len, sr);
-            const data = buf.getChannelData(0);
-            const chord = BGM_WALTZ_CHORDS[bar];
-
-            for (let i = 0; i < len; i++) {
-                const t = i / sr;
-                let sample = 0;
-                const fadeOut = i >= len - fadeOutLen ? (len - i) / fadeOutLen : 1;
-                if (isBass) {
-                    const freq = chord[0] * 0.5;
-                    const env = Math.min(1, t / 0.04) * Math.exp(-t * 4.2) * fadeOut;
-                    sample = (Math.sin(2 * Math.PI * freq * t) * 0.9 + Math.sin(2 * Math.PI * freq * 3 * t) * 0.06) * env * 0.05;
-                } else {
-                    const env = Math.min(1, t / 0.03) * Math.exp(-t * 5.8) * fadeOut;
-                    for (let c = 0; c < chord.length; c++) {
-                        sample += Math.sin(2 * Math.PI * chord[c] * t);
-                    }
-                    sample = (sample / chord.length) * env * 0.045;
-                }
-                data[i] = sample;
-            }
-            bgmBufferCache[key] = buf;
-            return buf;
-        }
-
         function getBgmDestination() {
-            if (!bgmMasterFilter && audioCtx) {
+            if (!audioCtx) return null;
+            if (!bgmMasterGain) {
+                bgmMasterGain = audioCtx.createGain();
+                bgmMasterGain.gain.value = 0.6;
+
                 bgmMasterFilter = audioCtx.createBiquadFilter();
                 bgmMasterFilter.type = 'lowpass';
-                bgmMasterFilter.frequency.value = 1800; // 고주파 디지털 잡음 완화
-                bgmMasterFilter.Q.value = 0.7;
-                bgmMasterFilter.connect(audioCtx.destination);
+                bgmMasterFilter.frequency.value = 1200; // 따뜻하고 둥근 톤으로 정리
+                bgmMasterFilter.Q.value = 0.5;
+
+                bgmCompressor = audioCtx.createDynamicsCompressor();
+                bgmCompressor.threshold.value = -18;
+                bgmCompressor.ratio.value = 4;
+
+                bgmMasterGain.connect(bgmMasterFilter);
+                bgmMasterFilter.connect(bgmCompressor);
+                bgmCompressor.connect(audioCtx.destination);
             }
-            return bgmMasterFilter || audioCtx.destination;
+            return bgmMasterGain;
+        }
+
+        function playSmoothNote(freq, startTime, dur, peakVol) {
+            const dest = getBgmDestination();
+            if (!dest) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine'; // 가장 깨끗하고 지직거림 없는 순수 사인파
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            // 클릭/팝 노이즈 방지를 위한 부드러운 어택 & 릴리즈
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.exponentialRampToValueAtTime(peakVol, startTime + 0.035);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+            osc.connect(gain);
+            gain.connect(dest);
+
+            osc.start(startTime);
+            osc.stop(startTime + dur + 0.05);
         }
 
         function scheduleBgm() {
             if (!state.bgmOn || !audioCtx || audioCtx.state !== 'running') return;
             const now = audioCtx.currentTime;
-            if (bgmNextTime < now - 0.1) {
-                bgmNextTime = now + 0.05;
+            if (bgmNextTime < now + 0.02) {
+                bgmNextTime = now + 0.06;
             }
-            while (bgmNextTime < now + 0.25) {
+            while (bgmNextTime < now + 0.35) {
                 const bar = Math.floor(bgmStep / 3) % BGM_WALTZ_CHORDS.length;
                 const beat = bgmStep % 3;
-                const src = audioCtx.createBufferSource();
-                src.buffer = getWaltzBuffer(bar, beat === 0);
-                src.connect(getBgmDestination());
-                src.start(bgmNextTime);
+                const chord = BGM_WALTZ_CHORDS[bar];
+
+                if (beat === 0) {
+                    // 베이스 음
+                    playSmoothNote(chord[0] * 0.5, bgmNextTime, 0.55, 0.08);
+                } else {
+                    // 화음 (부드러운 3화음)
+                    chord.forEach(freq => {
+                        playSmoothNote(freq, bgmNextTime, 0.36, 0.028);
+                    });
+                }
                 bgmNextTime += 0.31;
                 bgmStep++;
             }
@@ -1838,7 +1846,7 @@
 
         function startBgmLoop() {
             if (bgmTimer) return;
-            bgmTimer = setInterval(scheduleBgm, 80);
+            bgmTimer = setInterval(scheduleBgm, 100);
         }
 
         function playBgmStep() {
